@@ -1,0 +1,2913 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Exhibit Collector — Interactive QR Scavenger Hunt</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts: Fredoka for playful headings, Plus Jakarta Sans for clean UI -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Font Awesome for crisp icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <!-- html5-qrcode for real camera QR scanning -->
+    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+
+    <!-- qrcodejs for generating printable QR codes in Teacher Mode -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+    <!-- Canvas Confetti for celebratory unlock animations -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: #f8fafc;
+            color: #1e293b;
+        }
+        h1, h2, h3, .font-display {
+            font-family: 'Fredoka', sans-serif;
+        }
+
+        /* Custom subtle museum pattern background */
+        .museum-bg {
+            background-color: #f4f1ea;
+            background-image: radial-gradient(#d6cfc2 1px, transparent 1px);
+            background-size: 24px 24px;
+        }
+
+        /* Card flip/pop animations */
+        @keyframes popIn {
+            0% { transform: scale(0.9); opacity: 0; }
+            70% { transform: scale(1.03); }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop {
+            animation: popIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-6px); }
+            40%, 80% { transform: translateX(6px); }
+        }
+        .animate-shake {
+            animation: shake 0.4s ease-in-out;
+        }
+
+        /* Subtle parchment frame for visual image clues */
+        .clue-frame {
+            background: radial-gradient(circle at center, #ffffff 0%, #fef9ec 100%);
+            box-shadow: inset 0 2px 8px rgba(180, 130, 40, 0.08);
+        }
+
+        /* Pulsing microphone ring for spoken task */
+        @keyframes micPulse {
+            0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55); }
+            70% { box-shadow: 0 0 0 16px rgba(16, 185, 129, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+        }
+        .mic-listening {
+            animation: micPulse 1.4s infinite;
+        }
+
+        /* Print-specific rules for Teacher QR Stations */
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #printable-stations-area, #printable-stations-area * {
+                visibility: visible;
+            }
+            #printable-stations-area {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+                background: white !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .print-card {
+                break-inside: avoid;
+                page-break-inside: avoid;
+                border: 2px dashed #64748b !important;
+                box-shadow: none !important;
+            }
+        }
+    </style>
+</head>
+<body class="museum-bg min-h-screen flex flex-col">
+
+    <!-- Toast Notification Banner -->
+    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none max-w-sm w-full px-4 sm:px-0"></div>
+
+    <!-- Top Navigation & Mode Switcher -->
+    <header class="bg-amber-950 text-amber-50 shadow-lg sticky top-0 z-30 no-print">
+        <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-amber-500 text-amber-950 flex items-center justify-center text-xl font-bold shadow-inner">
+                    <i class="fa-solid fa-compass"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl sm:text-2xl font-bold tracking-wide leading-tight text-amber-100">Exhibit Collector</h1>
+                    <p class="text-xs text-amber-300/90 hidden sm:block">Scan QR stations, solve clues & build your museum pass</p>
+                </div>
+            </div>
+
+            <!-- Navigation Tabs -->
+            <nav class="flex bg-amber-900/80 p-1 rounded-xl border border-amber-800">
+                <button id="tab-student" onclick="switchTab('student')" class="px-4 py-2 rounded-lg text-sm font-semibold transition-all flex items-center gap-2 bg-amber-500 text-amber-950 shadow cursor-pointer">
+                    <i class="fa-solid fa-backpack"></i>
+                    <span>Student Pass</span>
+                </button>
+                <button id="tab-teacher" onclick="switchTab('teacher')" class="px-4 py-2 rounded-lg text-sm font-semibold transition-all flex items-center gap-2 text-amber-200 hover:text-white cursor-pointer">
+                    <i class="fa-solid fa-chalkboard-user"></i>
+                    <span>Teacher Setup</span>
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- MAIN CONTENT CONTAINER -->
+    <main class="flex-grow max-w-6xl w-full mx-auto px-4 py-6">
+
+        <!-- ========================================== -->
+        <!-- VIEW 1: STUDENT COLLECTION VIEW            -->
+        <!-- ========================================== -->
+        <section id="view-student" class="space-y-6">
+            
+            <!-- Progress & Scanner Action Banner -->
+            <div class="bg-white rounded-3xl p-5 sm:p-6 shadow-md border border-amber-200/70 flex flex-col lg:flex-row items-center justify-between gap-6">
+                
+                <!-- Progress Tracker -->
+                <div class="w-full lg:w-1/2 space-y-2">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="text-xs font-bold uppercase tracking-wider text-amber-700 bg-amber-100 px-2.5 py-1 rounded-full">
+                                Explorer Pass
+                            </span>
+                            <button onclick="openStudentLoginModal(true)" title="Switch or edit student info" class="text-xs font-bold text-slate-700 bg-slate-100 hover:bg-amber-50 border border-slate-200 hover:border-amber-300 px-2.5 py-1 rounded-full flex items-center gap-1.5 transition-colors cursor-pointer">
+                                <i class="fa-solid fa-user-graduate text-amber-600"></i>
+                                <span id="student-pass-badge">Not Signed In</span>
+                                <i class="fa-solid fa-pen text-[10px] text-slate-400"></i>
+                            </button>
+                        </div>
+                        <span id="progress-text" class="font-display text-lg font-bold text-slate-800">
+                            0 Exhibits Collected
+                        </span>
+                    </div>
+                    <div class="w-full h-4 bg-slate-100 rounded-full overflow-hidden border border-slate-200 p-0.5">
+                        <div id="progress-bar" class="h-full bg-gradient-to-r from-amber-500 to-emerald-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                    <p id="progress-subtext" class="text-xs text-slate-500">
+                        Scan QR Code to unlock more exhibits and complete your museum mission!
+                    </p>
+                </div>
+
+                <!-- Primary Scan Action -->
+                <div class="w-full lg:w-1/2 flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-3">
+                    <button onclick="openScannerModal()" class="w-full sm:w-auto flex-1 lg:max-w-xs bg-gradient-to-r from-amber-600 to-amber-500 hover:from-amber-700 hover:to-amber-600 text-white font-bold py-4 px-6 rounded-2xl shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-3 text-base cursor-pointer active:scale-95">
+                        <i class="fa-solid fa-qrcode text-xl"></i>
+                        <span>Scan QR Code</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Completion Trophy Banner (Shown once student reaches the 4-6 QR goal) -->
+            <div id="completion-banner" class="hidden bg-gradient-to-r from-emerald-600 to-teal-600 text-white rounded-3xl p-6 shadow-xl text-center space-y-2 animate-pop">
+                <div class="text-4xl">🏆</div>
+                <h2 class="text-2xl sm:text-3xl font-bold">Mission Complete!</h2>
+                <p id="completion-subtext" class="text-emerald-100 max-w-xl mx-auto text-sm sm:text-base">
+                    Congratulations! You scanned all required QR stations and collected your exhibits. Want a bonus challenge? Keep scanning to discover even more!
+                </p>
+            </div>
+
+            <!-- Unlocked Exhibits Grid (Only shows exhibits already collected by the student) -->
+            <div id="exhibits-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                <!-- Unlocked exhibit cards rendered here via JS -->
+            </div>
+
+            <!-- Footer Utility Bar -->
+            <div class="pt-4 flex justify-between items-center text-xs text-slate-500 border-t border-slate-200/80">
+                <span>Progress saves automatically on this device.</span>
+                <button onclick="promptResetProgress()" class="text-rose-600 hover:text-rose-700 font-semibold flex items-center gap-1.5 px-3 py-1.5 rounded-lg hover:bg-rose-50 transition-colors cursor-pointer">
+                    <i class="fa-solid fa-rotate-left"></i>
+                    <span>Reset My Collection</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- VIEW 2: TEACHER SETUP & QR GENERATOR       -->
+        <!-- ========================================== -->
+        <section id="view-teacher" class="hidden space-y-6">
+            <div class="bg-white rounded-3xl p-5 sm:p-6 shadow-md border border-slate-200 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 no-print">
+                <div>
+                    <h2 class="text-xl sm:text-2xl font-bold text-slate-800">Teacher Setup & Printable QR Stations</h2>
+                    <p class="text-sm text-slate-500 mt-0.5">Customize exhibits, edit QR code values, set the student scan goal (4–6 QR codes), and print QR stations.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2.5 w-full lg:w-auto">
+                    <button onclick="openEditExhibitModal(-1)" class="bg-amber-600 hover:bg-amber-700 text-white font-bold px-4 py-2.5 rounded-xl text-sm flex items-center gap-2 shadow-sm cursor-pointer">
+                        <i class="fa-solid fa-plus"></i>
+                        <span>Add Exhibit</span>
+                    </button>
+                    <button onclick="window.print()" class="bg-slate-800 hover:bg-slate-700 text-white font-bold px-4 py-2.5 rounded-xl text-sm flex items-center gap-2 shadow-sm cursor-pointer">
+                        <i class="fa-solid fa-print"></i>
+                        <span>Print QR Stations</span>
+                    </button>
+                    <button onclick="copyShareableLink()" class="bg-emerald-700 hover:bg-emerald-800 text-white font-bold px-4 py-2.5 rounded-xl text-sm flex items-center gap-2 shadow-sm cursor-pointer">
+                        <i class="fa-solid fa-share-nodes"></i>
+                        <span>Copy Student Link</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Student Goal & Import / Export / Restore Toolbar -->
+            <div class="bg-slate-100 border border-slate-200 rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs no-print">
+                <div class="flex flex-wrap items-center gap-2">
+                    <!-- Configurable 4–6 Required QR Scans Selector -->
+                    <div class="bg-amber-50 border border-amber-300 text-amber-950 font-semibold px-3 py-1.5 rounded-xl flex items-center gap-2">
+                        <i class="fa-solid fa-bullseye text-amber-600"></i>
+                        <label for="teacher-goal-select">Required QR Scans for Students:</label>
+                        <select id="teacher-goal-select" onchange="updateRequiredGoal(this.value)" class="bg-white border border-amber-300 rounded-lg px-2 py-0.5 font-bold text-amber-950 focus:outline-none cursor-pointer">
+                            <option value="4">4 QR Codes</option>
+                            <option value="5">5 QR Codes</option>
+                            <option value="6" selected>6 QR Codes</option>
+                        </select>
+                    </div>
+
+                    <button onclick="exportJSON()" class="bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 font-semibold px-3 py-1.5 rounded-xl flex items-center gap-1.5 cursor-pointer">
+                        <i class="fa-solid fa-file-export text-amber-600"></i>
+                        <span>Export JSON</span>
+                    </button>
+                    <label class="bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 font-semibold px-3 py-1.5 rounded-xl flex items-center gap-1.5 cursor-pointer">
+                        <i class="fa-solid fa-file-import text-emerald-600"></i>
+                        <span>Import JSON</span>
+                        <input type="file" accept=".json" onchange="importJSON(event)" class="hidden">
+                    </label>
+                    <button onclick="openBulkQRModal()" class="bg-white hover:bg-amber-50 border border-amber-300 text-amber-900 font-semibold px-3 py-1.5 rounded-xl flex items-center gap-1.5 cursor-pointer">
+                        <i class="fa-solid fa-hashtag text-amber-600"></i>
+                        <span>Bulk Rename QR Prefix</span>
+                    </button>
+                    <button onclick="openChangePasswordModal()" class="bg-white hover:bg-sky-50 border border-sky-300 text-sky-900 font-semibold px-3 py-1.5 rounded-xl flex items-center gap-1.5 cursor-pointer">
+                        <i class="fa-solid fa-key text-sky-600"></i>
+                        <span>Change Teacher Password</span>
+                    </button>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="lockTeacherMode()" class="bg-slate-200 hover:bg-slate-300 text-slate-800 font-semibold px-3 py-1.5 rounded-xl flex items-center gap-1.5 cursor-pointer">
+                        <i class="fa-solid fa-lock text-slate-600"></i>
+                        <span>Lock Teacher Setup</span>
+                    </button>
+                    <button onclick="restoreDefaultExhibits()" class="text-slate-600 hover:text-amber-700 font-semibold flex items-center gap-1.5 px-3 py-1.5 rounded-xl hover:bg-white transition-colors cursor-pointer">
+                        <i class="fa-solid fa-clock-rotate-left"></i>
+                        <span>Restore Default 18 Exhibits</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Search & Filter Bar for Managing All 18+ Stations -->
+            <div class="bg-white border border-slate-200 rounded-2xl p-3.5 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 no-print">
+                <div class="relative flex-1">
+                    <i class="fa-solid fa-magnifying-glass text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 text-xs"></i>
+                    <input 
+                        type="text" 
+                        id="teacher-search-input" 
+                        oninput="renderTeacherView()" 
+                        placeholder="Filter stations by QR code, exhibit name, museum, or country..." 
+                        class="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3.5 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:border-amber-500 focus:bg-white"
+                    >
+                </div>
+                <div class="flex items-center justify-between sm:justify-end gap-2 text-xs text-slate-500">
+                    <span id="teacher-station-count" class="font-bold text-slate-700 bg-slate-100 px-3 py-1.5 rounded-xl">18 QR Stations Ready</span>
+                </div>
+            </div>
+
+            <!-- Printable QR Stations Grid -->
+            <div id="printable-stations-area">
+                <div id="teacher-exhibits-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                    <!-- Rendered dynamically -->
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- ========================================== -->
+    <!-- MODAL 1: CAMERA QR SCANNER MODAL           -->
+    <!-- ========================================== -->
+    <div id="scanner-modal" class="fixed inset-0 bg-slate-900/80 backdrop-blur-sm z-40 hidden items-center justify-center p-4">
+        <div class="bg-slate-900 text-white rounded-3xl max-w-md w-full overflow-hidden shadow-2xl border border-slate-700 animate-pop">
+            <div class="px-5 py-4 bg-slate-800 flex items-center justify-between border-b border-slate-700">
+                <div class="flex items-center gap-2.5">
+                    <i class="fa-solid fa-camera text-amber-400"></i>
+                    <h3 class="font-display font-bold text-lg">Scan Station QR Code</h3>
+                </div>
+                <button onclick="closeScannerModal()" class="w-8 h-8 rounded-full bg-slate-700 hover:bg-slate-600 flex items-center justify-center text-slate-200 cursor-pointer">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div class="p-5 space-y-4">
+                <div class="relative rounded-2xl overflow-hidden bg-black aspect-square flex items-center justify-center border border-slate-700">
+                    <div id="qr-reader" class="w-full h-full"></div>
+                    <div id="scanner-status" class="absolute inset-0 flex flex-col items-center justify-center text-center p-4 bg-slate-900/90 text-slate-300 text-sm gap-2">
+                        <i class="fa-solid fa-spinner fa-spin text-2xl text-amber-400"></i>
+                        <p>Starting camera...</p>
+                    </div>
+                </div>
+
+                <form onsubmit="handleModalManualSubmit(event)" class="flex gap-2">
+                    <input type="text" id="modal-code-input" placeholder="Or type code (e.g. EXH-01)" class="flex-1 bg-slate-800 border border-slate-600 rounded-xl px-3.5 py-2.5 text-sm font-bold uppercase text-white placeholder-slate-400 focus:outline-none focus:border-amber-400">
+                    <button type="submit" class="bg-amber-500 hover:bg-amber-400 text-amber-950 font-bold px-4 py-2.5 rounded-xl text-sm cursor-pointer">
+                        Unlock
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MODAL 2: 4-STEP EXHIBIT CHALLENGE MODAL    -->
+    <!-- ========================================== -->
+    <div id="task-modal" class="fixed inset-0 bg-slate-900/75 backdrop-blur-sm z-40 hidden items-center justify-center p-4 overflow-y-auto">
+        <div id="task-modal-card" class="bg-white rounded-3xl max-w-xl w-full overflow-hidden shadow-2xl my-6 animate-pop">
+            <!-- Header -->
+            <div class="bg-gradient-to-r from-emerald-800 to-teal-700 text-white px-6 py-4 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <span class="bg-amber-400 text-amber-950 text-xs font-extrabold px-2.5 py-1 rounded-full uppercase tracking-wider" id="task-code-badge">EXH-01</span>
+                    <span class="text-sm font-semibold text-emerald-100" id="task-header-subtitle">Step 1 of 4: Visual Clue</span>
+                </div>
+                <button onclick="closeTaskModal()" class="w-8 h-8 rounded-full bg-black/15 hover:bg-black/25 flex items-center justify-center text-white transition-colors cursor-pointer">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <!-- 4-Step Progress Stepper Bar -->
+            <div class="bg-slate-50 border-b border-slate-200 px-4 py-3">
+                <div class="grid grid-cols-4 gap-1.5 text-center" id="step-indicator-bar">
+                    <!-- Rendered dynamically -->
+                </div>
+            </div>
+
+            <!-- Body -->
+            <div class="p-5 sm:p-6 space-y-4">
+                <!-- Dynamic Step Content Container -->
+                <div id="step-dynamic-body" class="space-y-4">
+                    <!-- Rendered dynamically for Steps 1, 2, 3, and 4 -->
+                </div>
+
+                <!-- Feedback / Hint Box -->
+                <div id="task-feedback" class="hidden rounded-xl p-3 text-sm font-medium"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MODAL 3: EXHIBIT DETAIL VIEW (UNLOCKED)    -->
+    <!-- ========================================== -->
+    <div id="detail-modal" class="fixed inset-0 bg-slate-900/75 backdrop-blur-sm z-40 hidden items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-3xl max-w-lg w-full overflow-hidden shadow-2xl my-6 animate-pop">
+            <div class="bg-emerald-700 text-white px-6 py-4 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <i class="fa-solid fa-circle-check text-amber-300"></i>
+                    <span class="text-sm font-bold uppercase tracking-wider">Collected World Treasure</span>
+                </div>
+                <button onclick="closeDetailModal()" class="w-8 h-8 rounded-full bg-black/15 hover:bg-black/25 flex items-center justify-center text-white transition-colors cursor-pointer">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="p-6 space-y-4">
+                <div class="flex items-center gap-4">
+                    <div id="detail-icon" class="w-20 h-20 rounded-2xl bg-emerald-50 border border-emerald-200 text-5xl flex items-center justify-center shrink-0">
+                        🥬
+                    </div>
+                    <div>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span id="detail-code" class="text-xs font-bold text-emerald-800 bg-emerald-100 px-2.5 py-0.5 rounded-full">EXH-01</span>
+                            <span id="detail-era" class="text-xs font-semibold text-slate-500 bg-slate-100 px-2.5 py-0.5 rounded-full"></span>
+                        </div>
+                        <h3 id="detail-title" class="font-display text-2xl font-bold text-slate-800 mt-1">Jadeite Cabbage</h3>
+                        <p id="detail-location-badge" class="text-xs font-bold text-amber-700 mt-0.5"></p>
+                    </div>
+                </div>
+
+                <!-- Summary of Solved Steps -->
+                <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 space-y-2.5">
+                    <div class="flex items-center gap-3">
+                        <div id="detail-clue-thumb" class="w-14 h-14 rounded-xl bg-white border border-slate-200 flex items-center justify-center overflow-hidden shrink-0 p-1"></div>
+                        <div class="text-xs text-slate-600">
+                            <span class="font-bold text-slate-800 uppercase tracking-wider block text-[10px]">Solved Clue & Location</span>
+                            <p id="detail-clue-prompt" class="mt-0.5 leading-snug"></p>
+                        </div>
+                    </div>
+                    <div class="pt-2 border-t border-slate-200/80 flex items-center justify-between text-xs">
+                        <span class="text-slate-500 font-semibold"><i class="fa-solid fa-microphone text-emerald-600 mr-1"></i> Spoken Phrase:</span>
+                        <span id="detail-spoken-phrase" class="font-bold text-emerald-800 italic">"This exhibit is cool!"</span>
+                    </div>
+                </div>
+
+                <div class="space-y-3 text-sm text-slate-600 leading-relaxed">
+                    <p id="detail-description"></p>
+                    <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-amber-950">
+                        <div class="font-bold text-xs uppercase tracking-wider text-amber-700 mb-1 flex items-center gap-1.5">
+                            <i class="fa-solid fa-lightbulb"></i> Curator's Fun Fact
+                        </div>
+                        <p id="detail-funfact" class="text-sm"></p>
+                    </div>
+                </div>
+
+                <div class="pt-2 flex justify-end">
+                    <button onclick="closeDetailModal()" class="bg-slate-800 hover:bg-slate-700 text-white font-semibold px-5 py-2.5 rounded-xl text-sm transition-colors cursor-pointer">
+                        Close Archive
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MODAL 4: ADD / EDIT EXHIBIT (TEACHER MODE) -->
+    <!-- ========================================== -->
+    <div id="edit-modal" class="fixed inset-0 bg-slate-900/75 backdrop-blur-sm z-40 hidden items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-3xl max-w-xl w-full overflow-hidden shadow-2xl my-8 animate-pop">
+            <div class="bg-slate-800 text-white px-6 py-4 flex items-center justify-between">
+                <h3 id="edit-modal-heading" class="font-display text-lg font-bold">Add Custom Exhibit</h3>
+                <button onclick="closeEditModal()" class="w-8 h-8 rounded-full bg-slate-700 hover:bg-slate-600 flex items-center justify-center text-slate-200 transition-colors cursor-pointer">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form onsubmit="saveExhibitForm(event)" class="p-6 space-y-4 text-sm max-h-[82vh] overflow-y-auto">
+                <input type="hidden" id="edit-index" value="-1">
+                
+                <div class="grid grid-cols-4 gap-3">
+                    <div class="col-span-1">
+                        <label class="block font-bold text-slate-700 mb-1">Icon / URL</label>
+                        <input type="text" id="edit-icon" required placeholder="🥬 or https://..." class="w-full bg-slate-50 border border-slate-300 rounded-xl px-2 py-2.5 text-center text-sm font-semibold focus:outline-none focus:border-amber-500">
+                    </div>
+                    <div class="col-span-3">
+                        <label class="block font-bold text-slate-700 mb-1">Station QR Code ID</label>
+                        <input type="text" id="edit-code" required placeholder="EXH-19" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 font-bold uppercase focus:outline-none focus:border-amber-500">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">Step 1: Target Exhibit Name</label>
+                        <input type="text" id="edit-title" required placeholder="e.g. Jadeite Cabbage" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 focus:outline-none focus:border-amber-500">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">Category & Era</label>
+                        <input type="text" id="edit-era" placeholder="e.g. Jade Sculpture • Qing Dynasty" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 focus:outline-none focus:border-amber-500">
+                    </div>
+                </div>
+
+                <!-- Step 2 & Step 3: Museum & Country -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-sky-50/70 border border-sky-200 rounded-2xl p-3.5">
+                    <div>
+                        <label class="block font-bold text-sky-950 mb-1">Step 2: Correct Museum</label>
+                        <input type="text" id="edit-museum" required placeholder="e.g. National Palace Museum" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:border-sky-500">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-sky-950 mb-1">Step 3: Museum Country</label>
+                        <input type="text" id="edit-country" required placeholder="e.g. Taiwan" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:border-sky-500">
+                    </div>
+                </div>
+
+                <!-- Step 4: Spoken Task Phrase -->
+                <div class="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-3.5">
+                    <label class="block font-bold text-emerald-950 mb-1">Step 4: Spoken Task Phrase</label>
+                    <input type="text" id="edit-spoken" required placeholder="e.g. This exhibit is cool!" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:border-emerald-500">
+                    <p class="text-[11px] text-emerald-800 mt-1">Students will speak this phrase out loud into their microphone (or use classroom fallback).</p>
+                </div>
+
+                <!-- Image Clue Configuration -->
+                <div class="bg-amber-50/70 border border-amber-200 rounded-2xl p-3.5 space-y-2.5">
+                    <label class="block font-bold text-amber-950">Step 1: Visual Image Clue (Shown when QR is scanned)</label>
+                    
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <div>
+                            <span class="text-[11px] font-semibold text-slate-600 block mb-1">Built-in Artwork Preset:</span>
+                            <select id="edit-clue-preset" onchange="handleCluePresetChange()" class="w-full bg-white border border-slate-300 rounded-xl px-2.5 py-2 text-xs font-semibold focus:outline-none focus:border-amber-500">
+                                <option value="grasshopper">🦗 Grasshopper & Katydid</option>
+                                <option value="meatstone">🥩 Braised Dongpo Pork Layering</option>
+                                <option value="maogongding">🏺 500-Character Bronze Inscription</option>
+                                <option value="monalisa">🖼️ Enigmatic Half-Smile</option>
+                                <option value="nike">🪽 Feathered Marble Wings</option>
+                                <option value="venus">🏛️ Draped Classical Marble Torso</option>
+                                <option value="suttonhoo">🪖 Anglo-Saxon Dragon Crest & Mask</option>
+                                <option value="rosetta">🪨 Three Parallel Ancient Scripts</option>
+                                <option value="parthenon">🐎 Classical Athenian Frieze Horses</option>
+                                <option value="harvesters">🌾 Golden Wheat Field & Haystack</option>
+                                <option value="madamex">👗 Black Evening Gown & Profile Pose</option>
+                                <option value="strawhat">👒 Yellow Straw Hat & Swirls</option>
+                                <option value="gallerymaps">🗺️ Frescoed Italian Peninsula & Compass</option>
+                                <option value="creationadam">👉 Two Outstretched Hands Nearly Touching</option>
+                                <option value="laocoon">🐍 Coiling Sea Serpents & Marble Figures</option>
+                                <option value="tutankhamun">⚱️ Cobra & Vulture Royal Headdress</option>
+                                <option value="ramses">🗿 Double Crown of Upper & Lower Egypt</option>
+                                <option value="narmer">🛡️ Shield-Shaped Siltstone Palette</option>
+                                <option value="custom">📷 Custom Image URL / Upload</option>
+                            </select>
+                        </div>
+                        <div>
+                            <span class="text-[11px] font-semibold text-slate-600 block mb-1">Clue Caption Label:</span>
+                            <input type="text" id="edit-clue-title" placeholder="e.g. Grasshopper & Katydid" class="w-full bg-white border border-slate-300 rounded-xl px-2.5 py-2 text-xs focus:outline-none focus:border-amber-500">
+                        </div>
+                    </div>
+
+                    <div id="custom-image-inputs" class="space-y-2 pt-1">
+                        <input type="text" id="edit-clue-url" placeholder="Paste image URL (https://...) or upload below" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-amber-500">
+                        <label class="inline-flex items-center gap-1.5 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer">
+                            <i class="fa-solid fa-image text-amber-600"></i>
+                            <span>Upload Clue Image File</span>
+                            <input type="file" accept="image/*" onchange="handleClueImageUpload(event)" class="hidden">
+                        </label>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">Step 1 Question / Clue Prompt</label>
+                    <textarea id="edit-question" required rows="2" placeholder="e.g. Look closely at the leaves! Which famous treasure hides these insects?" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 focus:outline-none focus:border-amber-500"></textarea>
+                </div>
+
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">Helpful Hint (Shown on wrong guess)</label>
+                    <input type="text" id="edit-hint" placeholder="e.g. Look for a green and white carved vegetable!" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 focus:outline-none focus:border-amber-500">
+                </div>
+
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">Curator Description (Shown after student unlocks it)</label>
+                    <textarea id="edit-description" required rows="2" placeholder="Historical or artistic background..." class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 focus:outline-none focus:border-amber-500"></textarea>
+                </div>
+
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">Curator's Fun Fact</label>
+                    <input type="text" id="edit-funfact" placeholder="A surprising trivia fact for students!" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 focus:outline-none focus:border-amber-500">
+                </div>
+
+                <div class="pt-3 flex justify-end gap-2 border-t border-slate-100">
+                    <button type="button" onclick="closeEditModal()" class="px-4 py-2.5 rounded-xl font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer">Cancel</button>
+                    <button type="submit" class="bg-emerald-700 hover:bg-emerald-800 text-white font-bold px-5 py-2.5 rounded-xl shadow-sm cursor-pointer">Save Station</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MODAL 5: CONFIRM RESET MODAL (NO confirm())-->
+    <!-- ========================================== -->
+    <div id="reset-modal" class="fixed inset-0 bg-slate-900/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-6 text-center space-y-4 shadow-2xl animate-pop">
+            <div class="w-14 h-14 rounded-full bg-rose-100 text-rose-600 text-2xl flex items-center justify-center mx-auto">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+            </div>
+            <h3 class="font-display text-xl font-bold text-slate-800">Reset Your Collection?</h3>
+            <p class="text-sm text-slate-500">This will clear your collected exhibits so you can play the scavenger hunt again from zero.</p>
+            <div class="flex gap-3 pt-2">
+                <button onclick="closeResetModal()" class="flex-1 py-2.5 rounded-xl font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">Cancel</button>
+                <button onclick="confirmResetProgress()" class="flex-1 py-2.5 rounded-xl font-bold bg-rose-600 hover:bg-rose-700 text-white cursor-pointer">Yes, Reset</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MODAL 9: STUDENT LOGIN MODAL               -->
+    <!-- ========================================== -->
+    <div id="student-login-modal" class="fixed inset-0 bg-slate-900/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-3xl max-w-md w-full overflow-hidden shadow-2xl my-6 animate-pop border border-amber-200">
+            <div class="bg-gradient-to-r from-amber-900 to-amber-800 text-amber-50 px-6 py-5 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-amber-400 text-amber-950 flex items-center justify-center text-lg font-bold shadow-inner">
+                        <i class="fa-solid fa-id-card"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-display text-xl font-bold leading-tight">Explorer Check-In</h3>
+                        <p class="text-xs text-amber-200">Enter your class, group, and name to begin</p>
+                    </div>
+                </div>
+                <button id="student-login-close-btn" onclick="closeStudentLoginModal()" class="hidden w-8 h-8 rounded-full bg-black/20 hover:bg-black/30 flex items-center justify-center text-amber-100 cursor-pointer">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form onsubmit="submitStudentLogin(event)" class="p-6 space-y-4 text-sm">
+                <div>
+                    <label for="login-class-select" class="block font-bold text-slate-700 mb-1.5">
+                        <i class="fa-solid fa-school text-amber-600 mr-1"></i> Class / School
+                    </label>
+                    <select id="login-class-select" required class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 font-semibold text-slate-800 focus:outline-none focus:border-amber-500 focus:bg-white cursor-pointer">
+                        <option value="" disabled selected>Select your class...</option>
+                        <optgroup label="Classes 601 – 606">
+                            <option value="601">601</option>
+                            <option value="602">602</option>
+                            <option value="603">603</option>
+                            <option value="604">604</option>
+                            <option value="605">605</option>
+                            <option value="606">606</option>
+                        </optgroup>
+                        <optgroup label="Partner Schools">
+                            <option value="Yifang">Yifang</option>
+                            <option value="Jiufen">Jiufen</option>
+                            <option value="Guashan">Guashan</option>
+                            <option value="Ruibin">Ruibin</option>
+                        </optgroup>
+                    </select>
+                </div>
+
+                <div>
+                    <label for="login-group-input" class="block font-bold text-slate-700 mb-1.5">
+                        <i class="fa-solid fa-users text-amber-600 mr-1"></i> Group Number
+                    </label>
+                    <input type="text" id="login-group-input" required placeholder="e.g. Group 1 or 1" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 font-semibold text-slate-800 focus:outline-none focus:border-amber-500 focus:bg-white">
+                </div>
+
+                <div>
+                    <label for="login-name-input" class="block font-bold text-slate-700 mb-1.5">
+                        <i class="fa-solid fa-user text-amber-600 mr-1"></i> Your Name
+                    </label>
+                    <input type="text" id="login-name-input" required placeholder="Type your name..." class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 font-semibold text-slate-800 focus:outline-none focus:border-amber-500 focus:bg-white">
+                </div>
+
+                <div class="pt-2 flex flex-col gap-2">
+                    <button type="submit" class="w-full bg-gradient-to-r from-amber-600 to-amber-500 hover:from-amber-700 hover:to-amber-600 text-white font-bold py-3 px-5 rounded-2xl shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 text-base cursor-pointer active:scale-95">
+                        <i class="fa-solid fa-compass"></i>
+                        <span>Start Collecting Exhibits</span>
+                    </button>
+                    <button type="button" onclick="openTeacherFromLogin()" class="text-xs font-semibold text-slate-400 hover:text-amber-700 py-1 text-center cursor-pointer">
+                        Teacher Setup Access
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MODAL 6: BULK RENAME QR CODES MODAL        -->
+    <!-- ========================================== -->
+    <div id="bulk-qr-modal" class="fixed inset-0 bg-slate-900/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl animate-pop">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <h3 class="font-display text-lg font-bold text-slate-800 flex items-center gap-2">
+                    <i class="fa-solid fa-qrcode text-amber-600"></i>
+                    <span>Bulk Rename All Station QR Codes</span>
+                </h3>
+                <button onclick="closeBulkQRModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 cursor-pointer">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <p class="text-xs text-slate-500 leading-relaxed">
+                Quickly renumber all <strong id="bulk-count-label">18</strong> QR codes using a custom prefix (for example, <code class="bg-slate-100 px-1.5 py-0.5 rounded font-bold text-slate-700">ROOM-A-</code> generates <code class="bg-slate-100 px-1.5 py-0.5 rounded font-bold text-slate-700">ROOM-A-01</code> to <code class="bg-slate-100 px-1.5 py-0.5 rounded font-bold text-slate-700">ROOM-A-18</code>).
+            </p>
+            <form onsubmit="applyBulkQRPrefix(event)" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">QR Code Prefix</label>
+                    <input type="text" id="bulk-prefix-input" required value="EXH-" placeholder="e.g. EXH- or TRIP-" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-mono font-bold uppercase focus:outline-none focus:border-amber-500">
+                </div>
+                <div class="flex gap-3 pt-1">
+                    <button type="button" onclick="closeBulkQRModal()" class="flex-1 py-2.5 rounded-xl font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm cursor-pointer">Cancel</button>
+                    <button type="submit" class="flex-1 py-2.5 rounded-xl font-bold bg-amber-600 hover:bg-amber-700 text-white text-sm cursor-pointer">Update All QR Codes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MODAL 7: TEACHER PASSWORD PROMPT MODAL     -->
+    <!-- ========================================== -->
+    <div id="teacher-auth-modal" class="fixed inset-0 bg-slate-900/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div id="teacher-auth-card" class="bg-white rounded-3xl max-w-sm w-full p-6 space-y-4 shadow-2xl animate-pop">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <h3 class="font-display text-lg font-bold text-slate-800 flex items-center gap-2">
+                    <i class="fa-solid fa-lock text-amber-600"></i>
+                    <span>Teacher Setup Locked</span>
+                </h3>
+                <button onclick="closeTeacherAuthModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 cursor-pointer">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <p class="text-xs text-slate-500 leading-relaxed">
+                Enter the teacher password to access QR station editing and answers. <span class="text-slate-400">(Default: <strong class="text-slate-600">TEACHER123</strong>)</span>
+            </p>
+            <form onsubmit="verifyTeacherPassword(event)" class="space-y-3">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Teacher Password</label>
+                    <div class="relative">
+                        <input type="password" id="teacher-password-input" required placeholder="Enter password..." class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 pr-10 text-sm font-semibold text-slate-800 focus:outline-none focus:border-amber-500">
+                        <button type="button" onclick="togglePasswordVisibility('teacher-password-input', this)" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer" title="Show/Hide Password">
+                            <i class="fa-solid fa-eye"></i>
+                        </button>
+                    </div>
+                    <p id="teacher-auth-error" class="hidden text-xs font-semibold text-rose-600 mt-1.5">
+                        <i class="fa-solid fa-circle-exclamation mr-1"></i>Incorrect password. Please try again.
+                    </p>
+                </div>
+                <div class="flex gap-3 pt-1">
+                    <button type="button" onclick="closeTeacherAuthModal()" class="flex-1 py-2.5 rounded-xl font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm cursor-pointer">Cancel</button>
+                    <button type="submit" class="flex-1 py-2.5 rounded-xl font-bold bg-amber-600 hover:bg-amber-700 text-white text-sm cursor-pointer">Unlock Setup</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MODAL 8: CHANGE TEACHER PASSWORD MODAL     -->
+    <!-- ========================================== -->
+    <div id="change-password-modal" class="fixed inset-0 bg-slate-900/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-6 space-y-4 shadow-2xl animate-pop">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <h3 class="font-display text-lg font-bold text-slate-800 flex items-center gap-2">
+                    <i class="fa-solid fa-key text-sky-600"></i>
+                    <span>Change Teacher Password</span>
+                </h3>
+                <button onclick="closeChangePasswordModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 cursor-pointer">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <p class="text-xs text-slate-500 leading-relaxed">
+                Set a custom password to keep students from opening Teacher Setup. This password is also saved in shared student links.
+            </p>
+            <form onsubmit="saveNewTeacherPassword(event)" class="space-y-3">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">New Teacher Password</label>
+                    <div class="relative">
+                        <input type="password" id="new-teacher-password-input" required minlength="4" placeholder="At least 4 characters..." class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 pr-10 text-sm font-semibold text-slate-800 focus:outline-none focus:border-sky-500">
+                        <button type="button" onclick="togglePasswordVisibility('new-teacher-password-input', this)" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer" title="Show/Hide Password">
+                            <i class="fa-solid fa-eye"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="flex gap-3 pt-1">
+                    <button type="button" onclick="closeChangePasswordModal()" class="flex-1 py-2.5 rounded-xl font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm cursor-pointer">Cancel</button>
+                    <button type="submit" class="flex-1 py-2.5 rounded-xl font-bold bg-sky-600 hover:bg-sky-700 text-white text-sm cursor-pointer">Save Password</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- JAVASCRIPT APPLICATION LOGIC               -->
+    <!-- ========================================== -->
+    <script>
+        // ------------------------------------------
+        // 1. BUILT-IN VISUAL IMAGE CLUE ILLUSTRATIONS (18 UNIQUE ARTWORKS)
+        // ------------------------------------------
+        const CLUE_ARTWORK_PRESETS = {
+            // 1. Jadeite Cabbage — Grasshopper & Katydid
+            grasshopper: `
+                <svg viewBox="0 0 260 150" class="w-full h-full max-h-40" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <linearGradient id="leafGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stop-color="#dcfce7"/>
+                            <stop offset="60%" stop-color="#4ade80"/>
+                            <stop offset="100%" stop-color="#15803d"/>
+                        </linearGradient>
+                    </defs>
+                    <path d="M35,125 C50,55 145,25 225,40 C205,105 125,135 35,125 Z" fill="url(#leafGrad)" opacity="0.35"/>
+                    <path d="M45,120 Q125,75 215,45" stroke="#16a34a" stroke-width="2.5" fill="none" stroke-dasharray="4 3"/>
+                    <g transform="translate(65, 38)">
+                        <path d="M68,46 L104,14 L128,58" stroke="#15803d" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+                        <path d="M68,46 L104,14 L128,58" stroke="#86efac" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+                        <path d="M36,54 L22,74 L14,76" stroke="#166534" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+                        <path d="M52,55 L46,78 L54,82" stroke="#166534" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+                        <ellipse cx="78" cy="48" rx="34" ry="11" transform="rotate(-8 78 48)" fill="#22c55e" stroke="#14532d" stroke-width="2"/>
+                        <path d="M62,40 L60,57 M74,38 L72,56 M86,37 L84,54 M98,36 L96,52" stroke="#14532d" stroke-width="1.5"/>
+                        <path d="M46,42 C68,30 105,32 122,43 C102,52 68,53 46,42 Z" fill="#4ade80" stroke="#14532d" stroke-width="2"/>
+                        <circle cx="34" cy="44" r="13" fill="#22c55e" stroke="#14532d" stroke-width="2"/>
+                        <circle cx="29" cy="40" r="4" fill="#fef08a" stroke="#14532d" stroke-width="1.5"/>
+                        <circle cx="28" cy="40" r="1.8" fill="#0f172a"/>
+                        <path d="M25,33 Q8,14 -8,18" stroke="#14532d" stroke-width="2" fill="none" stroke-linecap="round"/>
+                        <path d="M29,31 Q16,8 2,8" stroke="#14532d" stroke-width="2" fill="none" stroke-linecap="round"/>
+                    </g>
+                    <g transform="translate(178, 86) scale(0.55)">
+                        <ellipse cx="25" cy="20" rx="20" ry="8" fill="#16a34a" stroke="#14532d" stroke-width="2.5"/>
+                        <circle cx="8" cy="18" r="7" fill="#22c55e" stroke="#14532d" stroke-width="2.5"/>
+                        <path d="M30,18 L48,2 L58,26" stroke="#14532d" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+                        <path d="M4,13 Q-10,2 -20,6" stroke="#14532d" stroke-width="2" fill="none"/>
+                    </g>
+                </svg>
+            `,
+            // 2. Meat-Shaped Stone — Braised Dongpo Pork Layering
+            meatstone: `
+                <svg viewBox="0 0 260 150" class="w-full h-full max-h-40" xmlns="http://www.w3.org/2000/svg">
+                    <ellipse cx="130" cy="128" rx="78" ry="12" fill="#d97706" opacity="0.25"/>
+                    <rect x="64" y="114" width="132" height="14" rx="5" fill="#78350f"/>
+                    <!-- Banded Jasper Layers: Glossy Caramel Skin, Creamy Fat, Savory Lean Layers -->
+                    <path d="M74,38 Q130,28 186,38 L192,114 L68,114 Z" rx="14" fill="#9a3412" stroke="#451a03" stroke-width="2.5"/>
+                    <!-- Glossy Brown Rind with Pores -->
+                    <path d="M74,38 Q130,28 186,38 L188,54 Q130,46 72,54 Z" fill="#7c2d12"/>
+                    <circle cx="96" cy="43" r="1.5" fill="#fdba74" opacity="0.7"/>
+                    <circle cx="118" cy="41" r="1.5" fill="#fdba74" opacity="0.7"/>
+                    <circle cx="144" cy="42" r="1.5" fill="#fdba74" opacity="0.7"/>
+                    <circle cx="166" cy="44" r="1.5" fill="#fdba74" opacity="0.7"/>
+                    <!-- Creamy White Fat Layer -->
+                    <path d="M72,54 Q130,46 188,54 L190,74 Q130,68 70,74 Z" fill="#fef3c7"/>
+                    <!-- Rich Reddish-Brown Meat Layer -->
+                    <path d="M70,74 Q130,68 190,74 L191,92 Q130,86 69,92 Z" fill="#b45309"/>
+                    <!-- Second Creamy Marbling Layer -->
+                    <path d="M69,92 Q130,86 191,92 L192,102 Q130,98 68,102 Z" fill="#fde68a"/>
+                    <text x="130" y="144" text-anchor="middle" fill="#78350f" font-size="9.5" font-weight="bold">BANDED JASPER LAYERS</text>
+                </svg>
+            `,
+            // 3. Mao Gong Ding — 500-Character Bronze Inscription
+            maogongding: `
+                <svg viewBox="0 0 260 150" class="w-full h-full max-h-40" xmlns="http://www.w3.org/2000/svg">
+                    <!-- Upright Loop Handles -->
+                    <rect x="74" y="18" width="16" height="24" rx="6" fill="none" stroke="#0f766e" stroke-width="5"/>
+                    <rect x="170" y="18" width="16" height="24" rx="6" fill="none" stroke="#0f766e" stroke-width="5"/>
+                    <!-- Hemispherical Patinated Bronze Cauldron Body -->
+                    <path d="M66,38 L194,38 C194,88 166,108 130,108 C94,108 66,88 66,38 Z" fill="#115e59" stroke="#134e4a" stroke-width="2.5"/>
+                    <rect x="62" y="34" width="136" height="8" rx="3" fill="#0d9488"/>
+                    <!-- Three Cabriole Tripod Legs -->
+                    <path d="M86,100 L78,134 L92,134 L98,104 Z" fill="#0f766e"/>
+                    <path d="M124,106 L123,136 L137,136 L136,106 Z" fill="#0f766e"/>
+                    <path d="M174,100 L182,134 L168,134 L162,104 Z" fill="#0f766e"/>
+                    <!-- Ancient Bronze Script Characters -->
+                    <text x="130" y="66" text-anchor="middle" fill="#fde047" font-size="13" font-weight="bold" font-family="serif">鼎 銘 五 百 字</text>
+                    <text x="130" y="84" text-anchor="middle" fill="#99f6e4" font-size="9" font-weight="bold">500 BRONZE CHARACTERS</text>
+                </svg>
+            `,
+            // 4. Mona Lisa — Enigmatic Half-Smile
+            monalisa: `
+                <svg viewBox="0 0 260 150" class="w-full h-full max-h-40" xmlns="http://www.w3.org/2000/svg">
+                    <rect x="65" y="10" width="130" height="130" rx="12" fill="#fef3c7" stroke="#b45309" stroke-width="4"/>
+                    <rect x="74" y="19" width="112" height="112" rx="6" fill="#d97706" opacity="0.25"/>
+                    <path d="M96,130 C96,102 112,92 130,92 C148,92 164,102 164,130 Z" fill="#334155"/>
+                    <path d="M104,64 C104,36 156,36 156,64 C156,92 148,104 130,104 C112,104 104,92 104,64 Z" fill="#1e293b"/>
+                    <ellipse cx="130" cy="64" rx="19" ry="24" fill="#fde68a" stroke="#92400e" stroke-width="1.5"/>
+                    <circle cx="122" cy="59" r="2.2" fill="#1e293b"/>
+                    <circle cx="137" cy="59" r="2.2" fill="#1e293b"/>
+                    <path d="M122,74 Q130,79 139,73" stroke="#92400e" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+                    <text x="130" y="146" text-anchor="middle" fill="#78350f" font-size="9.5" font-weight="bold">SFUMATO SMILE</text>
+                </svg>
+            `,
+            // 5. Winged Victory of Samothrace — Feathered Marble Wings
+            nike: `
+                <svg viewBox="0 0 260 150" class="w-full h-full max-h-40" xmlns="http://www.w3.org/2000/svg">
+                    <rect x="35" y="10" width="190" height="130" rx="14" fill="#eff6ff"/>
+                    <path d="M126,64 C96,24 58,20 48,38 C68,48 92,62 118,74 Z" fill="#ffffff" stroke="#64748b" stroke-width="2"/>
+                    <path d="M134,64 C164,24 202,20 212,38 C192,48 168,62 142,74 Z" fill="#ffffff" stroke="#64748b" stroke-width="2"/>
+                    <path d="M114,54 L146,54 L152,114 L108,114 Z" fill="#f8fafc" stroke="#475569" stroke-width="2"/>
+                    <polygon points="86,114 174,114 162,136 98,136" fill="#94a3b8"/>
+                    <text x="130" y="145" text-anchor="middle" fill="#1e3a8a" font-size="9" font-weight="bold">WINGED GODDESS ON SHIP PROW</text>
+                </svg>
+            `,
+            // 6. Venus de Milo — Draped Classical Marble Torso
+            venus: `
+                <svg viewBox="0 0 260 150" class="w-full h-full max-h-40" xmlns="http://www.w3.org/2000/svg">
+                    <rect x="40" y="10" width="180" height="130" rx="14" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="2"/>
+                    <circle cx="130" cy="30" r="12" fill="#ffffff" stroke="#64748b" stroke-width="2"/>
+                    <path d="M110,48 L150,48 L144,82 L116,82 Z" fill="#ffffff" stroke="#64748b" stroke-width="2"/>
+                    <path d="M114,80 L148,76 L154,132 L106,132 Z" fill="#e2e8f0" stroke="#64748b" stroke-width="2"/>
+                    <path d="M112,86 Q130,96 149,84 M110,104 Q130,114 151,102" stroke="#94a3b8" stroke-width="2" fill="none"/>
+                    <text x="130" y="144" text-anchor="middle" fill="#475569" font-size="9" font-weight="bold">PARIAN MARBLE SCULPTURE</text>
+                </svg>
+            `,
+            // 7. Sutton Hoo Helmet — Anglo-Saxon Dragon Crest & Face Mask
+            suttonhoo: `
+                <svg viewBox="0 0 260 150" class="w-full h-full max-h-40" xmlns="http://www.w3.org/2000/svg">
+                    <rect x="40" y="8" width="180" height="134" rx="14" fill="#1e293b"/>
+                    <!-- Iron & Gilded Bronze Dome with Dragon Crest -->
+                    <path d="M84,64 C84,26 176,26 176,64 L182,108 L154,126 L106,126 L78,108 Z" fill="#78350f" stroke="#fbbf24" stroke-width="2.5"/>
+                    <!-- Central Crest -->
+                    <rect x="125" y="20" width="10" height="44" rx="4" fill="#facc15"/>
+                    <!-- Garnet-Inlaid Eyebrows & Nose Guard -->
+                    <path d="M96,68 Q112,58 126,68 M134,68 Q148,58 164,68" stroke="#ef4444" stroke-width="4" fill="none" stroke-linecap="round"/>
+                    <rect x="126" y="66" width="8" height="32" rx="3" fill="#facc15"/>
+                    <!-- Eye Cutouts & Mustache -->
+                    <ellipse cx="111" cy="76" rx="8" ry="5" fill="#0f172a"/>
+                    <ellipse cx="149" cy="76" rx="8" ry="5" fill="#0f172a"/>
+                    <path d="M108,102 Q130,94 152,102" stroke="#fbbf24" stroke-width="4" fill="none" stroke-linecap="round"/>
+                    <text x="130" y="145" text-anchor="middle" fill="#fde047" font-size="9" font-weight="bold">ANGLO-SAXON ROYAL HELMET</text>
+                </svg>
+            `,
+            // 8. Rosetta Stone — Three Parallel Ancient Scripts
+            rosetta: `
+                <svg viewBox="0 0 260 150" class="w-full h-full max-h-40" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M78,18 L175,14 L192,52 L182,134 L72,136 L66,62 Z" fill="#334155" stroke="#0f172a" stroke-width="3"/>
+                    <g stroke="#fbbf24" stroke-width="2" fill="none">
+                        <circle cx="96" cy="34" r="5"/>
+                        <path d="M110,29 L110,39 M116,29 L124,39 M134,34 L148,34 M156,28 L164,38"/>
+                    </g>
+                    <line x1="74" y1="50" x2="184" y2="50" stroke="#64748b" stroke-width="1.5" stroke-dasharray="4 3"/>
+                    <path d="M82,66 Q105,62 125,67 T172,65 M80,80 Q110,76 135,81 T174,79" stroke="#e2e8f0" stroke-width="2" fill="none" stroke-linecap="round"/>
+                    <line x1="72" y1="94" x2="182" y2="94" stroke="#64748b" stroke-width="1.5" stroke-dasharray="4 3"/>
+                    <text x="128" y="114" text-anchor="middle" fill="#93c5fd" font-size="11" font-weight="bold" font-family="serif">ΒΑΣΙΛΕΥΟΝΤΟΣ</text>
+                    <text x="128" y="128" text-anchor="middle" fill="#cbd5e1" font-size="9">3 SCRIPTS • 1 DECREE</text>
+                </svg>
+            `,
+            // 9. Parthenon Sculptures — Classical Athenian Frieze Horses
+            parthenon: `
+                <svg viewBox="0 0 260 150" class="w-full h-full max-h-40" xmlns="http://www.w3.org/2000/svg">
+                    <rect x="24" y="14" width="212" height="122" rx="12" fill="#f8fafc" stroke="#94a3b8" stroke-width="2.5"/>
+                    <!-- Classical Pediment Triangle & Frieze Band -->
+                    <polygon points="36,46 130,20 224,46" fill="#e2e8f0" stroke="#64748b" stroke-width="2"/>
+                    <rect x="36" y="46" width="188" height="10" fill="#cbd5e1"/>
+                    <!-- Galloping Marble Relief Horses & Columns -->
+                    <path d="M58,118 C64,88 86,78 106,86 L116,74 L126,84 L118,118 Z" fill="#cbd5e1" stroke="#475569" stroke-width="2"/>
+                    <path d="M134,118 C140,88 162,78 182,86 L192,74 L202,84 L194,118 Z" fill="#cbd5e1" stroke="#475569" stroke-width="2"/>
+                    <rect x="36" y="118" width="188" height="10" fill="#94a3b8"/>
+                    <text x="130" y="144" text-anchor="middle" fill="#334155" font-size="9" font-weight="bold">ATHENIAN MARBLE FRIEZE</text>
+                </svg>
+            `,
+            // 10. The Harvesters — Golden Wheat Field & Haystack
+            harvesters: `
+                <svg viewBox="0 0 260 150" class="w-full h-full max-h-40" xmlns="http://www.w3.org/2000/svg">
+                    <rect x="26" y="14" width="208" height="122" rx="12" fill="#fef08a"/>
+                    <!-- Summer Sky -->
+                    <rect x="26" y="14" width="208" height="44" rx="10" fill="#bae6fd"/>
+                    <!-- Golden Wheat Field -->
+                    <rect x="26" y="54" width="208" height="82" rx="10" fill="#eab308"/>
+                    <!-- Sheaves of Wheat & Shade Tree -->
+                    <path d="M56,124 L68,78 L86,78 L98,124 Z" fill="#ca8a04" stroke="#854d0e" stroke-width="2"/>
+                    <path d="M112,124 L124,84 L142,84 L154,124 Z" fill="#ca8a04" stroke="#854d0e" stroke-width="2"/>
+                    <!-- Pear Tree Canopy -->
+                    <circle cx="192" cy="64" r="28" fill="#15803d"/>
+                    <rect x="188" y="88" width="8" height="38" fill="#78350f"/>
+                    <text x="130" y="144" text-anchor="middle" fill="#713f12" font-size="9" font-weight="bold">BRUEGEL'S GOLDEN HARVEST</text>
+                </svg>
+            `,
+            // 11. Portrait of Madame X — Black Evening Gown & Profile Pose
+            madamex: `
+                <svg viewBox="0 0 260 150" class="w-full h-full max-h-40" xmlns="http://www.w3.org/2000/svg">
+                    <rect x="55" y="10" width="150" height="130" rx="12" fill="#451a03"/>
+                    <!-- Elegant Profile Head & Updo -->
+                    <circle cx="136" cy="30" r="8" fill="#1c1917"/>
+                    <path d="M124,34 L116,44 L122,47 L120,54 L132,56 L136,36 Z" fill="#fef3c7"/>
+                    <!-- Sleek Black Evening Gown & Jeweled Strap -->
+                    <path d="M114,66 L146,66 L156,132 L104,132 Z" fill="#09090b" stroke="#27272a" stroke-width="2"/>
+                    <line x1="120" y1="54" x2="116" y2="68" stroke="#facc15" stroke-width="2.5"/>
+                    <line x1="138" y1="54" x2="144" y2="68" stroke="#facc15" stroke-width="2.5"/>
+                    <text x="130" y="145" text-anchor="middle" fill="#fde68a" font-size="9" font-weight="bold">BLACK GOWN & PROFILE POSE</text>
+                </svg>
+            `,
+            // 12. Self-Portrait with a Straw Hat — Yellow Straw Hat & Swirls
+            strawhat: `
+                <svg viewBox="0 0 260 150" class="w-full h-full max-h-40" xmlns="http://www.w3.org/2000/svg">
+                    <rect x="45" y="10" width="170" height="130" rx="14" fill="#0284c7"/>
+                    <!-- Rhythmic Brushstroke Background -->
+                    <path d="M55,34 Q90,26 110,38 M155,34 Q185,26 205,38 M55,105 Q95,95 115,110" stroke="#7dd3fc" stroke-width="3" fill="none" stroke-linecap="round"/>
+                    <!-- Wide-Brimmed Yellow Straw Hat -->
+                    <ellipse cx="130" cy="48" rx="48" ry="16" fill="#facc15" stroke="#ca8a04" stroke-width="2.5"/>
+                    <path d="M104,46 C104,24 156,24 156,46 Z" fill="#fde047" stroke="#ca8a04" stroke-width="2"/>
+                    <!-- Portrait Face & Red Beard -->
+                    <ellipse cx="130" cy="68" rx="16" ry="20" fill="#fed7aa"/>
+                    <path d="M114,72 Q130,96 146,72" fill="#ea580c"/>
+                    <path d="M102,132 L110,92 L150,92 L158,132 Z" fill="#1e3a8a"/>
+                </svg>
+            `,
+            // 13. Gallery of Maps — Frescoed Italian Peninsula & Compass Rose
+            gallerymaps: `
+                <svg viewBox="0 0 260 150" class="w-full h-full max-h-40" xmlns="http://www.w3.org/2000/svg">
+                    <rect x="35" y="10" width="190" height="130" rx="14" fill="#e0f2fe" stroke="#b45309" stroke-width="3"/>
+                    <!-- Italian Peninsula "Boot" Silhouette -->
+                    <path d="M92,26 L124,28 L138,54 L158,84 L172,94 L164,106 L146,96 L122,66 L96,46 Z" fill="#86efac" stroke="#15803d" stroke-width="2"/>
+                    <!-- Golden Compass Rose -->
+                    <circle cx="176" cy="42" r="14" fill="none" stroke="#d97706" stroke-width="1.5"/>
+                    <polygon points="176,24 180,38 194,42 180,46 176,60 172,46 158,42 172,38" fill="#f59e0b"/>
+                    <text x="130" y="132" text-anchor="middle" fill="#1e3a8a" font-size="9.5" font-weight="bold">120M HALL OF FRESCOED MAPS</text>
+                </svg>
+            `,
+            // 14. Sistine Chapel (Creation of Adam) — Two Outstretched Hands Nearly Touching
+            creationadam: `
+                <svg viewBox="0 0 260 150" class="w-full h-full max-h-40" xmlns="http://www.w3.org/2000/svg">
+                    <rect x="26" y="14" width="208" height="122" rx="12" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
+                    <!-- Left Hand (Adam, relaxed) -->
+                    <path d="M36,92 L92,84 L116,88 L116,94 L94,94 L82,106 L36,110 Z" fill="#fed7aa" stroke="#9a3412" stroke-width="2"/>
+                    <!-- Right Hand (Creator, reaching purposefully) -->
+                    <path d="M224,66 L166,74 L142,82 L142,88 L168,84 L182,94 L224,86 Z" fill="#fde68a" stroke="#9a3412" stroke-width="2"/>
+                    <!-- Spark Gap Between Fingertips -->
+                    <circle cx="129" cy="86" r="4" fill="#f59e0b"/>
+                    <circle cx="129" cy="86" r="9" fill="none" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="2 2"/>
+                    <text x="130" y="128" text-anchor="middle" fill="#78350f" font-size="9.5" font-weight="bold">MICHELANGELO CEILING FRESCO</text>
+                </svg>
+            `,
+            // 15. Laocoön and His Sons — Coiling Sea Serpents & Marble Figures
+            laocoon: `
+                <svg viewBox="0 0 260 150" class="w-full h-full max-h-40" xmlns="http://www.w3.org/2000/svg">
+                    <rect x="35" y="10" width="190" height="130" rx="14" fill="#f1f5f9"/>
+                    <!-- Three Classical Marble Figures -->
+                    <circle cx="130" cy="34" r="13" fill="#ffffff" stroke="#475569" stroke-width="2"/>
+                    <rect x="114" y="48" width="32" height="72" rx="8" fill="#ffffff" stroke="#475569" stroke-width="2"/>
+                    <circle cx="88" cy="54" r="10" fill="#e2e8f0" stroke="#64748b" stroke-width="2"/>
+                    <rect x="76" y="66" width="24" height="54" rx="6" fill="#e2e8f0" stroke="#64748b" stroke-width="2"/>
+                    <circle cx="172" cy="54" r="10" fill="#e2e8f0" stroke="#64748b" stroke-width="2"/>
+                    <rect x="160" y="66" width="24" height="54" rx="6" fill="#e2e8f0" stroke="#64748b" stroke-width="2"/>
+                    <!-- Coiling Sea Serpents Wrapping Around -->
+                    <path d="M64,96 C94,74 166,112 196,82 C174,62 92,118 68,74" stroke="#0d9488" stroke-width="6" fill="none" stroke-linecap="round"/>
+                    <text x="130" y="136" text-anchor="middle" fill="#0f766e" font-size="9" font-weight="bold">COILING SEA SERPENTS</text>
+                </svg>
+            `,
+            // 16. King Tut's Golden Death Mask — Cobra & Vulture Royal Headdress
+            tutankhamun: `
+                <svg viewBox="0 0 260 150" class="w-full h-full max-h-40" xmlns="http://www.w3.org/2000/svg">
+                    <rect x="40" y="10" width="180" height="130" rx="14" fill="#1e1b4b"/>
+                    <path d="M84,54 C84,18 176,18 176,54 L186,124 L154,124 L150,94 L110,94 L106,124 L74,124 Z" fill="#facc15" stroke="#ca8a04" stroke-width="2"/>
+                    <path d="M82,66 L104,66 M79,82 L105,82 M76,98 L106,98 M156,66 L178,66 M155,82 L181,82 M154,98 L184,98" stroke="#1d4ed8" stroke-width="4"/>
+                    <ellipse cx="130" cy="64" rx="22" ry="26" fill="#fde047" stroke="#b45309" stroke-width="2"/>
+                    <rect x="125" y="88" width="10" height="28" rx="3" fill="#1d4ed8" stroke="#facc15" stroke-width="1.5"/>
+                    <circle cx="121" cy="58" r="2.5" fill="#0f172a"/>
+                    <circle cx="139" cy="58" r="2.5" fill="#0f172a"/>
+                </svg>
+            `,
+            // 17. Colossal Statue of Ramses II — Double Crown of Upper & Lower Egypt
+            ramses: `
+                <svg viewBox="0 0 260 150" class="w-full h-full max-h-40" xmlns="http://www.w3.org/2000/svg">
+                    <rect x="40" y="8" width="180" height="134" rx="14" fill="#fef3c7"/>
+                    <!-- Pschent Double Crown -->
+                    <path d="M114,52 L118,16 C122,12 138,12 142,16 L146,52 Z" fill="#d97706" stroke="#78350f" stroke-width="2"/>
+                    <rect x="108" y="46" width="44" height="12" rx="4" fill="#b45309"/>
+                    <!-- Colossal Granite Pharaoh Bust -->
+                    <ellipse cx="130" cy="74" rx="20" ry="22" fill="#d6d3d1" stroke="#57534e" stroke-width="2"/>
+                    <path d="M92,134 L102,96 L158,96 L168,134 Z" fill="#a8a29e" stroke="#57534e" stroke-width="2"/>
+                    <text x="130" y="145" text-anchor="middle" fill="#78350f" font-size="9" font-weight="bold">11-METER GRANITE PHARAOH</text>
+                </svg>
+            `,
+            // 18. Narmer's Palette — Shield-Shaped Siltstone Cosmetic Palette
+            narmer: `
+                <svg viewBox="0 0 260 150" class="w-full h-full max-h-40" xmlns="http://www.w3.org/2000/svg">
+                    <rect x="45" y="8" width="170" height="134" rx="14" fill="#f8fafc"/>
+                    <!-- Shield-Shaped Dark Siltstone Palette -->
+                    <path d="M92,20 L168,20 L176,72 C174,112 152,132 130,136 C108,132 86,112 84,72 Z" fill="#334155" stroke="#0f172a" stroke-width="2.5"/>
+                    <!-- Intertwined Serpopards Forming Central Circular Dish -->
+                    <circle cx="130" cy="76" r="16" fill="#1e293b" stroke="#94a3b8" stroke-width="2.5"/>
+                    <path d="M112,56 Q130,46 148,56" stroke="#cbd5e1" stroke-width="3" fill="none"/>
+                    <path d="M112,96 Q130,106 148,96" stroke="#cbd5e1" stroke-width="3" fill="none"/>
+                    <text x="130" y="146" text-anchor="middle" fill="#334155" font-size="9" font-weight="bold">SHIELD-SHAPED SILTSTONE PALETTE</text>
+                </svg>
+            `
+        };
+
+        // ------------------------------------------
+        // 2. EXACT 18 EXHIBITS DATASET (EXH-01 TO EXH-18)
+        // ------------------------------------------
+        const DEFAULT_EXHIBITS = [
+            {
+                id: "EXH-01",
+                title: "Jadeite Cabbage",
+                icon: "https://img.ksl.com/slc/3183/318398/31839870.jpeg",
+                era: "Jade Sculpture • Qing Dynasty",
+                hintTitle: "Botanical Jade Treasure",
+                museum: "National Palace Museum",
+                country: "Taiwan",
+                spokenPhrase: "This exhibit is cool!",
+                cluePreset: "grasshopper",
+                clueUrl: "",
+                clueTitle: "Grasshopper & Katydid",
+                question: "Look closely at the leaves! Which famous museum exhibit hides these two insects?",
+                hint: "Look for a green-and-white carved vegetable symbolizing purity and abundance!",
+                description: "Carved from a single piece of half-white, half-green jadeite, this Qing Dynasty masterpiece transforms natural stone imperfections into crisp bok choy leaves—with a locust (grasshopper) and a katydid camouflaged on top.",
+                funFact: "In traditional Chinese symbolism, the white stalk represents purity, while the insects on the leaves symbolize fertility and abundance!"
+            },
+            {
+                id: "EXH-02",
+                title: "Meat-Shaped Stone",
+                icon: "https://i0.wp.com/live2makan.com/wp-content/uploads/2026/04/L2M-TW-2508-TOTD-QING-MEATJADE-2.jpg?resize=950%2C594&ssl=1",
+                era: "Banded Jasper • Qing Dynasty",
+                hintTitle: "Lifelike Culinary Stone",
+                museum: "National Palace Museum",
+                country: "Taiwan",
+                spokenPhrase: "That stone looks delicious!",
+                cluePreset: "meatstone",
+                clueUrl: "",
+                clueTitle: "Braised Dongpo Pork Layering",
+                question: "Which famous stone carving uses natural mineral layers to look just like a slice of braised pork belly?",
+                hint: "Artisans dyed the top surface and carved tiny pores so it looks like slow-cooked Dongpo pork!",
+                description: "Crafted from naturally banded jasper, this Qing Dynasty carving uses alternating creamy white and rich brown mineral strata to imitate layers of fat and lean meat.",
+                funFact: "Together with the Jadeite Cabbage and Mao Gong Ding, the Meat-Shaped Stone is one of the famous 'Three Treasures' of the National Palace Museum!"
+            },
+            {
+                id: "EXH-03",
+                title: "Mao Gong Ding",
+                icon: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcR82xVGFU66_-NvQUe6j8xu8G9UMtNqPWIRVBW_G008Tg&s=10",
+                era: "Ritual Bronze Cauldron • Western Zhou Dynasty",
+                hintTitle: "Ancient Inscribed Bronze Vessel",
+                museum: "National Palace Museum",
+                country: "Taiwan",
+                spokenPhrase: "Five hundred ancient characters!",
+                cluePreset: "maogongding",
+                clueUrl: "",
+                clueTitle: "500-Character Bronze Inscription",
+                question: "Which 2,800-year-old three-legged bronze cauldron carries the longest known bronze inscription inside its bowl?",
+                hint: "Cast for the Duke of Mao during the Western Zhou Dynasty, it features 500 classical Chinese characters.",
+                description: "Cast over 2,800 years ago, the Mao Gong Ding is a monumental tripod ritual vessel celebrated for the 500-character royal decree inscribed across its interior wall.",
+                funFact: "Historians prize the Mao Gong Ding as a primary historical document—its inscription is longer than some chapters of the ancient Book of Documents!"
+            },
+            {
+                id: "EXH-04",
+                title: "Mona Lisa",
+                icon: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSIsUvtCbh-twqJ3zhhRyCIeDheRZ8jAq9k1y5VTF8g6aNoyW2Fa8qpgyPo&s=10",
+                era: "Renaissance Oil Painting • c. 1503",
+                hintTitle: "Enigmatic Renaissance Portrait",
+                museum: "Louvre Museum",
+                country: "France",
+                spokenPhrase: "This painting is amazing!",
+                cluePreset: "monalisa",
+                clueUrl: "",
+                clueTitle: "Enigmatic Half-Smile",
+                question: "Which world-famous portrait by Leonardo da Vinci is celebrated for this mysterious smile?",
+                hint: "Painted on a poplar wood panel in the early 1500s, her eyes seem to follow you!",
+                description: "Painted by Italian Renaissance master Leonardo da Vinci, the Mona Lisa is celebrated worldwide for her subtle expression and soft 'sfumato' shading technique.",
+                funFact: "The Mona Lisa sits behind bulletproof, climate-controlled glass and receives thousands of fan letters from visitors around the world!"
+            },
+            {
+                id: "EXH-05",
+                title: "Winged Victory of Samothrace",
+                icon: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTcACSZ795c2rEPk0Ug3KTMKuWS5hSpd3fib7EzY8nELA&s=10",
+                era: "Hellenistic Marble • c. 190 BC",
+                hintTitle: "Winged Goddess on a Ship Prow",
+                museum: "Louvre Museum",
+                country: "France",
+                spokenPhrase: "Those stone wings look alive!",
+                cluePreset: "nike",
+                clueUrl: "",
+                clueTitle: "Feathered Marble Wings",
+                question: "Which dramatic Greek marble sculpture of Nike, the winged goddess of victory, stands atop the prow of a warship?",
+                hint: "Her feathered wings spread wide while wind-whipped robes cling to her body as if landing on deck.",
+                description: "Sculpted around 190 BC to celebrate a naval victory, this Hellenistic masterpiece stands at the top of the grand Daru staircase in Paris.",
+                funFact: "The global athletic brand 'Nike' took both its name and its swoosh logo inspiration from this winged goddess of victory!"
+            },
+            {
+                id: "EXH-06",
+                title: "Venus de Milo",
+                icon: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRFSaq-fr6obVmfUBLy7s2eJP_giqzTb0zNc36NqPnKnw&s",
+                era: "Hellenistic Marble • c. 130 BC",
+                hintTitle: "Ancient Greek Marble Goddess",
+                museum: "Louvre Museum",
+                country: "France",
+                spokenPhrase: "This marble statue is classic!",
+                cluePreset: "venus",
+                clueUrl: "",
+                clueTitle: "Draped Classical Marble Torso",
+                question: "Which famous ancient Greek marble statue of Aphrodite was discovered on the island of Milos without her arms?",
+                hint: "Carved from gleaming white Parian marble, delicate drapery wraps around her lower half.",
+                description: "Created during the Hellenistic period around 130 BC, this over-life-sized sculpture showcases classical Greek mastery of balance, proportion, and flowing stone drapery.",
+                funFact: "A farmer on the Aegean island of Milos accidentally uncovered the statue buried in an ancient niche in 1820!"
+            },
+            {
+                id: "EXH-07",
+                title: "Sutton Hoo Helmet",
+                icon: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTs5hpgEXBbhhYY2luvLDJFzfxCXv9kvbO0rr5yBbIYUA&s=10",
+                era: "Anglo-Saxon Iron & Bronze • c. 625 AD",
+                hintTitle: "Royal Ship-Burial Armor",
+                museum: "British Museum",
+                country: "United Kingdom",
+                spokenPhrase: "What a legendary warrior helmet!",
+                cluePreset: "suttonhoo",
+                clueUrl: "",
+                clueTitle: "Anglo-Saxon Dragon Crest & Face Mask",
+                question: "Which ornate 7th-century Anglo-Saxon helmet with a dragon crest and garnet-inlaid eyebrows was unearthed from a ship burial?",
+                hint: "Discovered in Suffolk, England in 1939, its face mask features a winged dragon nose and mustache.",
+                description: "Unearthed from an Anglo-Saxon royal ship burial at Sutton Hoo, this iron and tinned-bronze helmet is decorated with intricate animal interlace and garnet inlays.",
+                funFact: "When sunlight struck the gilded bronze fittings and red garnets, the helmet would have gleamed like gold on the battlefield!"
+            },
+            {
+                id: "EXH-08",
+                title: "Rosetta Stone",
+                icon: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcR2Ahyr_DDWOPc2nTBUtfAKIgd_ozllQD8rspRHMU3I_w&s=10",
+                era: "Granodiorite Stele • 196 BC",
+                hintTitle: "Ancient Key to Hieroglyphics",
+                museum: "British Museum",
+                country: "United Kingdom",
+                spokenPhrase: "I found the Rosetta Stone!",
+                cluePreset: "rosetta",
+                clueUrl: "",
+                clueTitle: "Three Parallel Ancient Scripts",
+                question: "Which ancient stone slab displays the exact same royal decree carved in three different scripts?",
+                hint: "Its top section is Egyptian hieroglyphics, the middle is Demotic, and the bottom is Ancient Greek.",
+                description: "Discovered in 1799, this dark granodiorite stone provided scholars with the crucial bilingual key needed to finally decipher ancient Egyptian hieroglyphics.",
+                funFact: "Because the Ancient Greek text at the bottom could already be read, scholar Jean-François Champollion matched royal names to crack the hieroglyphic code!"
+            },
+            {
+                id: "EXH-09",
+                title: "Parthenon Sculptures",
+                icon: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTr3e2F6dBFQlRL7yap-yAf9QO7GbzSb0mPm_1Csyjzbg&s=10",
+                era: "Classical Greek Marble • 447–432 BC",
+                hintTitle: "Athenian Temple Marble Reliefs",
+                museum: "British Museum",
+                country: "United Kingdom",
+                spokenPhrase: "These ancient carvings are grand!",
+                cluePreset: "parthenon",
+                clueUrl: "",
+                clueTitle: "Classical Athenian Frieze Horses",
+                question: "Which collection of classical Greek marble friezes and pedimental statues once adorned the great temple on the Athenian Acropolis?",
+                hint: "Designed under the sculptor Phidias, the frieze depicts a grand procession of riders and horses.",
+                description: "Carved in the 5th century BC for the Parthenon in Athens, these high-relief marble sculptures represent the pinnacle of Classical Greek architectural art.",
+                funFact: "Originally, the Parthenon Sculptures were not plain white—they were painted in vivid blues, reds, and golds with bronze weapons and horse bridles!"
+            },
+            {
+                id: "EXH-10",
+                title: "The Harvesters",
+                icon: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTLwFTh09ZHl4Ha_wfneeL5m09T5OUSCgc4Ztyl48Uoay9xDFmbojt3v_4&s=10",
+                era: "Northern Renaissance Oil • 1565",
+                hintTitle: "Summer Wheat Harvest Masterpiece",
+                museum: "The Metropolitan Museum of Art",
+                country: "United States",
+                spokenPhrase: "Summer harvest in golden wheat!",
+                cluePreset: "harvesters",
+                clueUrl: "",
+                clueTitle: "Golden Wheat Field & Haystack",
+                question: "Which Pieter Bruegel the Elder landscape painting depicts peasants reaping golden wheat and resting under a pear tree?",
+                hint: "Part of a series representing the seasons of the year, glowing with warm late-summer yellows.",
+                description: "Painted in 1565 by Netherlandish master Pieter Bruegel the Elder, The Harvesters celebrates rural life and the rhythm of the summer agricultural season.",
+                funFact: "Bruegel painted The Harvesters as one of six panels depicting different times of the year for a wealthy merchant's dining room in Antwerp!"
+            },
+            {
+                id: "EXH-11",
+                title: "Portrait of Madame X",
+                icon: "https://upload.wikimedia.org/wikipedia/commons/a/a4/Madame_X_%28Madame_Pierre_Gautreau%29%2C_John_Singer_Sargent%2C_1884_%28unfree_frame_crop%29.jpg?utm_source=en.wikipedia.org&utm_campaign=index&utm_content=original",
+                era: "Gilded Age Oil Painting • 1884",
+                hintTitle: "Dramatic Profile Portrait",
+                museum: "The Metropolitan Museum of Art",
+                country: "United States",
+                spokenPhrase: "Such an elegant profile portrait!",
+                cluePreset: "madamex",
+                clueUrl: "",
+                clueTitle: "Black Evening Gown & Profile Pose",
+                question: "Which iconic John Singer Sargent portrait features Virginie Amélie Avegno Gautreau in a sleek black satin gown?",
+                hint: "Known for its bold silhouette and porcelain skin tone against a warm dark background.",
+                description: "Painted in 1884 by John Singer Sargent, Portrait of Madame X caused a sensation at the Paris Salon and is today one of The Met's most celebrated paintings.",
+                funFact: "Sargent originally painted the gown's right strap slipped off her shoulder, which shocked 1884 critics so much that he later repainted the strap upright!"
+            },
+            {
+                id: "EXH-12",
+                title: "Self-Portrait with a Straw Hat",
+                icon: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRMCiBZCwT1yMYuXudcyIpzxygcX07qh-e1QbL2QtyYTw&s=10",
+                era: "Post-Impressionist Oil • 1887",
+                hintTitle: "Vibrant Brushstroke Self-Portrait",
+                museum: "The Metropolitan Museum of Art",
+                country: "United States",
+                spokenPhrase: "I love that yellow straw hat!",
+                cluePreset: "strawhat",
+                clueUrl: "",
+                clueTitle: "Yellow Straw Hat & Swirl Brushstrokes",
+                question: "Which vibrant 1887 self-portrait shows Vincent van Gogh wearing a wide-brimmed yellow straw hat against blue brushstrokes?",
+                hint: "Painted in Paris after Van Gogh discovered bright Impressionist color palettes.",
+                description: "Created during his stay in Paris in 1887, this self-portrait showcases Vincent van Gogh's bold, rhythmic brushwork and lively complementary colors.",
+                funFact: "To save money on canvas while living in Paris, Van Gogh painted this self-portrait on the reverse side of an earlier peasant study!"
+            },
+            {
+                id: "EXH-13",
+                title: "Gallery of Maps",
+                icon: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSTkUMVQ1J7HADYCbj0T1TE41FR4kXS0KX3R36BvFtRLg&s=10",
+                era: "Renaissance Fresco Cycle • 1580–1585",
+                hintTitle: "120-Meter Corridor of Painted Maps",
+                museum: "Vatican Museums",
+                country: "Vatican City",
+                spokenPhrase: "Look at all those painted maps!",
+                cluePreset: "gallerymaps",
+                clueUrl: "",
+                clueTitle: "Frescoed Italian Peninsula & Compass Rose",
+                question: "Which grand 120-meter-long Vatican gallery features 40 monumental topographical fresco maps of the Italian regions?",
+                hint: "Commissioned by Pope Gregory XIII and designed by geographer Ignazio Danti.",
+                description: "Stretching 120 meters along the Belvedere Courtyard, the Gallery of Maps displays 40 richly detailed fresco maps of Italy beneath a gilded vaulted ceiling.",
+                funFact: "The maps are remarkably accurate for the 1580s—about 80% of the coastlines and cities match modern satellite geography!"
+            },
+            {
+                id: "EXH-14",
+                title: "Sistine Chapel (Creation of Adam)",
+                icon: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ9LgJhhzNPDI-LdICyLsHzxWVCeV1Wiahv0WQWD9d8Sg&s",
+                era: "High Renaissance Fresco • c. 1511",
+                hintTitle: "Iconic Ceiling Fresco Detail",
+                museum: "Vatican Museums",
+                country: "Vatican City",
+                spokenPhrase: "A masterpiece on the ceiling!",
+                cluePreset: "creationadam",
+                clueUrl: "",
+                clueTitle: "Two Outstretched Hands Nearly Touching",
+                question: "Which world-famous fresco painted by Michelangelo on the Sistine Chapel ceiling depicts two outstretched hands nearly touching?",
+                hint: "Located in the center of the Sistine Chapel ceiling in Vatican City.",
+                description: "Painted between 1508 and 1512 by Michelangelo, The Creation of Adam is the centerpiece of the Sistine Chapel ceiling and an icon of Renaissance art.",
+                funFact: "Contrary to popular myth, Michelangelo painted the Sistine Chapel ceiling standing up on custom wooden scaffolding—not lying flat on his back!"
+            },
+            {
+                id: "EXH-15",
+                title: "Laocoön and His Sons",
+                icon: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRJikMBV_Vex-bpCiW-9KBS-boVMIHdA_VoLLtj-kV44mrqbdBiByt8SjlO&s=10",
+                era: "Hellenistic Marble Group • c. 40 BC",
+                hintTitle: "Dramatic Marble Sea-Serpent Group",
+                museum: "Vatican Museums",
+                country: "Vatican City",
+                spokenPhrase: "That marble sculpture is dramatic!",
+                cluePreset: "laocoon",
+                clueUrl: "",
+                clueTitle: "Coiling Sea Serpents & Marble Figures",
+                question: "Which monumental marble sculpture group depicts a Trojan priest and his two sons struggling against giant sea serpents?",
+                hint: "Unearthed in a Roman vineyard in 1506 with Michelangelo watching the excavation!",
+                description: "Carved by three sculptors from the island of Rhodes, Laocoön and His Sons is celebrated for its extraordinary anatomical detail and emotional intensity.",
+                funFact: "When the statue was dug up in Rome in 1506, Pope Julius II immediately sent Michelangelo to inspect it and acquired it for the Vatican!"
+            },
+            {
+                id: "EXH-16",
+                title: "King Tut's Golden Death Mask",
+                icon: "https://i0.wp.com/egypt-museum.com/wp-content/uploads/2022/07/Mask-of-Tutankhamun.jpg?ssl=1",
+                era: "Gold Funerary Mask • 1323 BC",
+                hintTitle: "Solid Gold Pharaoh Treasure",
+                museum: "Grand Egyptian Museum",
+                country: "Egypt",
+                spokenPhrase: "The golden pharaoh mask shines!",
+                cluePreset: "tutankhamun",
+                clueUrl: "",
+                clueTitle: "Cobra & Vulture Royal Headdress",
+                question: "Which dazzling 10-kilogram solid gold funerary mask was discovered inside the tomb of Egypt's Boy King?",
+                hint: "Inlaid with blue lapis lazuli, turquoise, and carnelian, it bears the cobra and vulture emblems on its brow.",
+                description: "Discovered in 1922 by Howard Carter in the Valley of the Kings, this extraordinary gold death mask rested directly over the mummy of Pharaoh Tutankhamun.",
+                funFact: "An ancient protective spell from the Egyptian Book of the Dead is engraved in hieroglyphics across the back and shoulders of the gold mask!"
+            },
+            {
+                id: "EXH-17",
+                title: "Colossal Statue of Ramses II",
+                icon: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcT8fKqmBeQqCcwpPgCEXxc9LicbE6v3pn59AjEjr3Js3Q&s=10",
+                era: "Red Granite Sculpture • c. 1250 BC",
+                hintTitle: "11-Meter Standing Pharaoh Colossus",
+                museum: "Grand Egyptian Museum",
+                country: "Egypt",
+                spokenPhrase: "Ramses the Second is gigantic!",
+                cluePreset: "ramses",
+                clueUrl: "",
+                clueTitle: "Double Crown of Upper & Lower Egypt",
+                question: "Which 3,200-year-old, 83-ton red granite statue of Egypt's longest-ruling pharaoh welcomes visitors in the Grand Atrium?",
+                hint: "Wearing the Pschent Double Crown of Upper and Lower Egypt, it once stood at the Temple of Ptah in Memphis.",
+                description: "Carved from a single block of Aswan red granite over 3,200 years ago, this 11-meter-tall colossus honors Pharaoh Ramses II.",
+                funFact: "Twice a year, the Grand Egyptian Museum was architecturally aligned so a beam of sunlight illuminates the face of Ramses II's statue!"
+            },
+            {
+                id: "EXH-18",
+                title: "Narmer's Palette",
+                icon: "https://smarthistory.org/wp-content/uploads/2022/04/Narmer_Palette-scaled.jpeg",
+                era: "Predynastic Siltstone • c. 3100 BC",
+                hintTitle: "Early Egyptian Unification Artifact",
+                museum: "Grand Egyptian Museum",
+                country: "Egypt",
+                spokenPhrase: "Five thousand years of history!",
+                cluePreset: "narmer",
+                clueUrl: "",
+                clueTitle: "Shield-Shaped Siltstone Cosmetic Palette",
+                question: "Which 5,000-year-old shield-shaped siltstone palette depicts King Narmer uniting Upper and Lower Egypt?",
+                hint: "Featuring some of the earliest known Egyptian hieroglyphs and a circular recess in the center.",
+                description: "Dating back to around 3100 BC, Narmer's Palette is one of the earliest historical records in the world, commemorating the unification of Egypt.",
+                funFact: "Ceremonial palettes like Narmer's were oversized versions of everyday slate palettes used in ancient Egypt to grind green malachite eye cosmetics!"
+            }
+        ];
+
+        // ------------------------------------------
+        // 3. REFERENCE POOLS FOR STEP 2 (MUSEUMS) & STEP 3 (COUNTRIES)
+        // ------------------------------------------
+        const MUSEUM_IMAGES = {
+            "National Palace Museum": "https://www.travel.taipei/content/images/attractions/221739/1024x768_attractions-image-hrvtkvaowueb7-w8--qy9g.jpg",
+            "Louvre Museum": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSlMn2U2Hjiu49TaSN5rWroJvbQymHCkVxj1jKPYRg2vw&s",
+            "British Museum": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRdT5J-tZcy6TSdp1Y0vBSKlD-3wDb5awj88bd0EF0BASxEE8noXVa8o4ol&s=10",
+            "The Metropolitan Museum of Art": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQt4bMpxsdL6ld6NDpZT44nfHz9dbLN2KRU5atATmXo-nyy-VWjCSXj-sfe&s=10",
+            "Vatican Museums": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRqr9tDJyOaE3j7jbGeKId2t_IFcErjT9fRX-ZmD8sz2g&s=10",
+            "Grand Egyptian Museum": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ4bIBKAz_VPw37sPn0prxdzIUoJrJiDm1qWqfJFFh3LqcrspWwmUrxQ_A4&s=10",
+            "Egyptian Museum": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ4bIBKAz_VPw37sPn0prxdzIUoJrJiDm1qWqfJFFh3LqcrspWwmUrxQ_A4&s=10"
+        };
+
+        const MUSEUM_POOL = [
+            "National Palace Museum",
+            "Louvre Museum",
+            "British Museum",
+            "The Metropolitan Museum of Art",
+            "Vatican Museums",
+            "Grand Egyptian Museum"
+        ];
+
+        const COUNTRY_INFO = {
+            "Taiwan": { flag: "🇹🇼", flagUrl: "https://flagcdn.com/w160/tw.png", region: "East Asia" },
+            "France": { flag: "🇫🇷", flagUrl: "https://flagcdn.com/w160/fr.png", region: "Western Europe" },
+            "United Kingdom": { flag: "🇬🇧", flagUrl: "https://flagcdn.com/w160/gb.png", region: "Northern Europe" },
+            "United States": { flag: "🇺🇸", flagUrl: "https://flagcdn.com/w160/us.png", region: "North America" },
+            "Vatican City": { flag: "🇻🇦", flagUrl: "https://flagcdn.com/w160/va.png", region: "Southern Europe" },
+            "Egypt": { flag: "🇪🇬", flagUrl: "https://flagcdn.com/w160/eg.png", region: "North Africa" }
+        };
+
+        // ------------------------------------------
+        // 4. APPLICATION STATE & INITIALIZATION
+        // ------------------------------------------
+        const STORAGE_KEY_EXHIBITS = "exhibit_collector_data_v7";
+        const STORAGE_KEY_UNLOCKED = "exhibit_collector_unlocked_v7";
+        const STORAGE_KEY_GOAL = "exhibit_collector_goal_v7";
+        const STORAGE_KEY_TEACHER_PWD = "exhibit_collector_teacher_pwd_v7";
+        const STORAGE_KEY_STUDENT = "exhibit_collector_student_v7";
+        const DEFAULT_TEACHER_PASSWORD = "TEACHER123";
+
+        let exhibits = [];
+        let unlockedIds = [];
+        let studentProfile = null; // { className, groupNumber, studentName }
+        let requiredGoal = 6; // Students are required to scan 4 - 6 QR codes (default 6)
+        let teacherPassword = DEFAULT_TEACHER_PASSWORD;
+        let isTeacherAuthenticated = false;
+        let activeTaskExhibit = null;
+        let currentChallengeStep = 1; // 1: Clue->Exhibit, 2: Museum (+ Spoken Phrase), 3: Country, 4: Spoken Phrase
+        let step2MuseumConfirmed = false;
+        let html5QrCode = null;
+        let isScannerRunning = false;
+        let activeSpeechRecognition = null;
+        let isMicListening = false;
+        let hasCelebratedGoal = false;
+
+        window.addEventListener("DOMContentLoaded", () => {
+            loadState();
+            renderStudentView();
+            renderTeacherView();
+            if (!studentProfile) {
+                openStudentLoginModal(false);
+            }
+        });
+
+        function loadState() {
+            // Check URL query parameters first (if student opened a teacher's shared link)
+            const params = new URLSearchParams(window.location.search);
+            const sharedGoal = parseInt(params.get("goal"), 10);
+            if ([4, 5, 6].includes(sharedGoal)) {
+                requiredGoal = sharedGoal;
+                localStorage.setItem(STORAGE_KEY_GOAL, String(requiredGoal));
+            } else {
+                const savedGoal = parseInt(localStorage.getItem(STORAGE_KEY_GOAL), 10);
+                if ([4, 5, 6].includes(savedGoal)) {
+                    requiredGoal = savedGoal;
+                }
+            }
+
+            const sharedPwd = params.get("tpwd");
+            if (sharedPwd) {
+                try {
+                    const decodedPwd = decodeURIComponent(escape(atob(sharedPwd)));
+                    if (decodedPwd) {
+                        teacherPassword = decodedPwd;
+                        localStorage.setItem(STORAGE_KEY_TEACHER_PWD, teacherPassword);
+                    }
+                } catch (err) {
+                    console.warn("Could not decode shared teacher password.");
+                }
+            }
+
+            const sharedData = params.get("data");
+            if (sharedData) {
+                try {
+                    const decoded = JSON.parse(decodeURIComponent(escape(atob(sharedData))));
+                    if (Array.isArray(decoded) && decoded.length > 0) {
+                        exhibits = decoded;
+                        saveExhibitsState();
+                        showToast("Loaded teacher's custom exhibit hunt!", "info");
+                    }
+                } catch (e) {
+                    console.warn("Could not parse shared URL data, falling back to localStorage.");
+                }
+            }
+
+            if (exhibits.length === 0) {
+                try {
+                    const savedExhibits = localStorage.getItem(STORAGE_KEY_EXHIBITS);
+                    exhibits = savedExhibits ? JSON.parse(savedExhibits) : JSON.parse(JSON.stringify(DEFAULT_EXHIBITS));
+                } catch (err) {
+                    exhibits = JSON.parse(JSON.stringify(DEFAULT_EXHIBITS));
+                }
+            }
+
+            try {
+                const savedUnlocked = localStorage.getItem(STORAGE_KEY_UNLOCKED);
+                unlockedIds = savedUnlocked ? JSON.parse(savedUnlocked) : [];
+            } catch (err) {
+                unlockedIds = [];
+            }
+
+            try {
+                const savedPwd = localStorage.getItem(STORAGE_KEY_TEACHER_PWD);
+                if (savedPwd) {
+                    teacherPassword = savedPwd;
+                }
+            } catch (err) {
+                teacherPassword = DEFAULT_TEACHER_PASSWORD;
+            }
+
+            try {
+                const savedStudent = localStorage.getItem(STORAGE_KEY_STUDENT);
+                if (savedStudent) {
+                    const parsedStudent = JSON.parse(savedStudent);
+                    if (parsedStudent && parsedStudent.className && parsedStudent.groupNumber && parsedStudent.studentName) {
+                        studentProfile = parsedStudent;
+                    }
+                }
+            } catch (err) {
+                studentProfile = null;
+            }
+
+            const goalSelect = document.getElementById("teacher-goal-select");
+            if (goalSelect) {
+                goalSelect.value = String(requiredGoal);
+            }
+            hasCelebratedGoal = unlockedIds.length >= requiredGoal;
+        }
+
+        function saveStudentProfile() {
+            if (studentProfile) {
+                localStorage.setItem(STORAGE_KEY_STUDENT, JSON.stringify(studentProfile));
+            } else {
+                localStorage.removeItem(STORAGE_KEY_STUDENT);
+            }
+        }
+
+        function openStudentLoginModal(allowCancel = false) {
+            const modal = document.getElementById("student-login-modal");
+            const closeBtn = document.getElementById("student-login-close-btn");
+            const classSelect = document.getElementById("login-class-select");
+            const groupInput = document.getElementById("login-group-input");
+            const nameInput = document.getElementById("login-name-input");
+            if (!modal) return;
+
+            if (closeBtn) {
+                if (allowCancel && studentProfile) {
+                    closeBtn.classList.remove("hidden");
+                } else {
+                    closeBtn.classList.add("hidden");
+                }
+            }
+
+            if (studentProfile) {
+                if (classSelect) classSelect.value = studentProfile.className;
+                if (groupInput) groupInput.value = studentProfile.groupNumber;
+                if (nameInput) nameInput.value = studentProfile.studentName;
+            } else {
+                if (classSelect) classSelect.value = "";
+                if (groupInput) groupInput.value = "";
+                if (nameInput) nameInput.value = "";
+            }
+
+            modal.classList.remove("hidden");
+            modal.classList.add("flex");
+        }
+
+        function closeStudentLoginModal() {
+            if (!studentProfile) return;
+            const modal = document.getElementById("student-login-modal");
+            if (modal) {
+                modal.classList.add("hidden");
+                modal.classList.remove("flex");
+            }
+        }
+
+        function openTeacherFromLogin() {
+            const modal = document.getElementById("student-login-modal");
+            if (modal) {
+                modal.classList.add("hidden");
+                modal.classList.remove("flex");
+            }
+            openTeacherAuthModal();
+        }
+
+        function submitStudentLogin(event) {
+            event.preventDefault();
+            const classSelect = document.getElementById("login-class-select");
+            const groupInput = document.getElementById("login-group-input");
+            const nameInput = document.getElementById("login-name-input");
+
+            const className = classSelect ? classSelect.value.trim() : "";
+            const groupNumber = groupInput ? groupInput.value.trim() : "";
+            const studentName = nameInput ? nameInput.value.trim() : "";
+
+            if (!className || !groupNumber || !studentName) {
+                showToast("Please fill in your class, group number, and name.", "error");
+                return;
+            }
+
+            studentProfile = { className, groupNumber, studentName };
+            saveStudentProfile();
+            closeStudentLoginModal();
+            renderStudentView();
+            showToast(`Welcome, ${studentName} (${className} • Group ${groupNumber})!`, "success");
+        }
+
+        function saveExhibitsState() {
+            localStorage.setItem(STORAGE_KEY_EXHIBITS, JSON.stringify(exhibits));
+        }
+
+        function saveUnlockedState() {
+            localStorage.setItem(STORAGE_KEY_UNLOCKED, JSON.stringify(unlockedIds));
+        }
+
+        function updateRequiredGoal(newGoalVal) {
+            const parsed = parseInt(newGoalVal, 10);
+            if ([4, 5, 6].includes(parsed)) {
+                requiredGoal = parsed;
+                localStorage.setItem(STORAGE_KEY_GOAL, String(requiredGoal));
+                hasCelebratedGoal = unlockedIds.length >= requiredGoal;
+                renderStudentView();
+                showToast(`Student mission goal updated to ${requiredGoal} QR codes!`, "success");
+            }
+        }
+
+        // Helper: renders either an emoji or a photo URL cleanly for exhibit icons
+        function renderExhibitIconHTML(iconValue, sizeClass = "w-14 h-14", textSizeClass = "text-4xl") {
+            const val = (iconValue || "🏛️").trim();
+            if (/^(https?:\/\/|data:image\/)/i.test(val)) {
+                return `<img src="${escapeHTML(val)}" alt="Exhibit Photo" onerror="this.onerror=null;this.src='https://placehold.co/160x160/f1f5f9/475569?text=Exhibit';" class="${sizeClass} object-cover rounded-xl shadow-xs">`;
+            }
+            return `<span class="${textSizeClass} leading-none">${escapeHTML(val)}</span>`;
+        }
+
+        // Helper: renders museum photo
+        function renderMuseumPhotoHTML(museumName, heightClass = "h-24") {
+            const imgUrl = MUSEUM_IMAGES[museumName] || "https://placehold.co/400x240/e2e8f0/475569?text=Museum";
+            return `<img src="${escapeHTML(imgUrl)}" alt="${escapeHTML(museumName)}" onerror="this.onerror=null;this.src='https://placehold.co/400x240/e2e8f0/475569?text=Museum';" class="w-full ${heightClass} object-cover rounded-xl border border-slate-200 shadow-xs">`;
+        }
+
+        // Helper: renders country flag image with emoji fallback
+        function renderCountryFlagHTML(countryName) {
+            const info = COUNTRY_INFO[countryName] || { flag: "🌍", flagUrl: "", region: "World" };
+            if (info.flagUrl) {
+                return `<img src="${escapeHTML(info.flagUrl)}" alt="${escapeHTML(countryName)} flag" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-block';" class="w-12 h-8 object-cover rounded-md border border-slate-200 shadow-xs shrink-0"><span class="hidden text-2xl shrink-0">${info.flag}</span>`;
+            }
+            return `<span class="text-2xl shrink-0">${info.flag}</span>`;
+        }
+
+        // Helper: renders the visual clue graphic (custom image URL or built-in SVG preset)
+        function getClueVisualHTML(exhibit) {
+            if (exhibit.clueUrl && exhibit.clueUrl.trim() !== "") {
+                return `<img src="${escapeHTML(exhibit.clueUrl)}" alt="${escapeHTML(exhibit.clueTitle || 'Exhibit Clue')}" onerror="this.onerror=null;this.src='https://placehold.co/400x240/fef3c7/92400e?text=Visual+Clue';" class="max-h-40 w-auto mx-auto rounded-xl object-contain shadow-xs">`;
+            }
+            const presetKey = exhibit.cluePreset && CLUE_ARTWORK_PRESETS[exhibit.cluePreset] ? exhibit.cluePreset : "grasshopper";
+            return CLUE_ARTWORK_PRESETS[presetKey];
+        }
+
+        // ------------------------------------------
+        // 5. NAVIGATION & TEACHER PASSWORD PROTECTION
+        // ------------------------------------------
+        function switchTab(tab) {
+            if (tab === "teacher" && !isTeacherAuthenticated) {
+                openTeacherAuthModal();
+                return;
+            }
+
+            const studentView = document.getElementById("view-student");
+            const teacherView = document.getElementById("view-teacher");
+            const tabStudent = document.getElementById("tab-student");
+            const tabTeacher = document.getElementById("tab-teacher");
+
+            if (tab === "student") {
+                studentView.classList.remove("hidden");
+                teacherView.classList.add("hidden");
+                tabStudent.className = "px-4 py-2 rounded-lg text-sm font-semibold transition-all flex items-center gap-2 bg-amber-500 text-amber-950 shadow cursor-pointer";
+                tabTeacher.className = "px-4 py-2 rounded-lg text-sm font-semibold transition-all flex items-center gap-2 text-amber-200 hover:text-white cursor-pointer";
+                renderStudentView();
+                if (!studentProfile) {
+                    openStudentLoginModal(false);
+                }
+            } else {
+                studentView.classList.add("hidden");
+                teacherView.classList.remove("hidden");
+                tabTeacher.className = "px-4 py-2 rounded-lg text-sm font-semibold transition-all flex items-center gap-2 bg-amber-500 text-amber-950 shadow cursor-pointer";
+                tabStudent.className = "px-4 py-2 rounded-lg text-sm font-semibold transition-all flex items-center gap-2 text-amber-200 hover:text-white cursor-pointer";
+                renderTeacherView();
+            }
+        }
+
+        function openTeacherAuthModal() {
+            const modal = document.getElementById("teacher-auth-modal");
+            const input = document.getElementById("teacher-password-input");
+            const errEl = document.getElementById("teacher-auth-error");
+            if (!modal || !input) return;
+
+            input.value = "";
+            input.type = "password";
+            if (errEl) errEl.classList.add("hidden");
+            modal.classList.remove("hidden");
+            modal.classList.add("flex");
+            setTimeout(() => input.focus(), 60);
+        }
+
+        function closeTeacherAuthModal() {
+            const modal = document.getElementById("teacher-auth-modal");
+            if (modal) {
+                modal.classList.add("hidden");
+                modal.classList.remove("flex");
+            }
+            if (!isTeacherAuthenticated && !studentProfile) {
+                openStudentLoginModal(false);
+            }
+        }
+
+        function verifyTeacherPassword(event) {
+            event.preventDefault();
+            const input = document.getElementById("teacher-password-input");
+            const errEl = document.getElementById("teacher-auth-error");
+            const card = document.getElementById("teacher-auth-card");
+            if (!input) return;
+
+            if (input.value.trim() === teacherPassword) {
+                isTeacherAuthenticated = true;
+                closeTeacherAuthModal();
+                switchTab("teacher");
+                showToast("Teacher Setup unlocked!", "success");
+            } else {
+                if (errEl) errEl.classList.remove("hidden");
+                if (card) {
+                    card.classList.remove("animate-shake");
+                    void card.offsetWidth;
+                    card.classList.add("animate-shake");
+                }
+                input.select();
+            }
+        }
+
+        function lockTeacherMode() {
+            isTeacherAuthenticated = false;
+            switchTab("student");
+            showToast("Teacher Setup locked.", "info");
+        }
+
+        function openChangePasswordModal() {
+            const modal = document.getElementById("change-password-modal");
+            const input = document.getElementById("new-teacher-password-input");
+            if (!modal || !input) return;
+            input.value = teacherPassword;
+            input.type = "password";
+            modal.classList.remove("hidden");
+            modal.classList.add("flex");
+            setTimeout(() => input.focus(), 60);
+        }
+
+        function closeChangePasswordModal() {
+            const modal = document.getElementById("change-password-modal");
+            if (modal) {
+                modal.classList.add("hidden");
+                modal.classList.remove("flex");
+            }
+        }
+
+        function saveNewTeacherPassword(event) {
+            event.preventDefault();
+            const input = document.getElementById("new-teacher-password-input");
+            if (!input) return;
+            const newPwd = input.value.trim();
+            if (newPwd.length < 4) {
+                showToast("Password must be at least 4 characters.", "error");
+                return;
+            }
+            teacherPassword = newPwd;
+            localStorage.setItem(STORAGE_KEY_TEACHER_PWD, teacherPassword);
+            closeChangePasswordModal();
+            showToast("Teacher password updated!", "success");
+        }
+
+        function togglePasswordVisibility(inputId, btnEl) {
+            const input = document.getElementById(inputId);
+            if (!input) return;
+            const isPwd = input.type === "password";
+            input.type = isPwd ? "text" : "password";
+            if (btnEl) {
+                btnEl.innerHTML = isPwd ? '<i class="fa-solid fa-eye-slash"></i>' : '<i class="fa-solid fa-eye"></i>';
+            }
+        }
+
+        // ------------------------------------------
+        // 6. STUDENT VIEW RENDERING
+        // ------------------------------------------
+        function renderStudentView() {
+            const count = unlockedIds.length;
+            const progressText = document.getElementById("progress-text");
+            const progressBar = document.getElementById("progress-bar");
+            const completionBanner = document.getElementById("completion-banner");
+            const passBadge = document.getElementById("student-pass-badge");
+            const grid = document.getElementById("exhibits-grid");
+
+            if (passBadge) {
+                if (studentProfile) {
+                    const grpLabel = /^group\s+/i.test(studentProfile.groupNumber)
+                        ? studentProfile.groupNumber
+                        : `Group ${studentProfile.groupNumber}`;
+                    passBadge.textContent = `${studentProfile.className} • ${grpLabel} • ${studentProfile.studentName}`;
+                } else {
+                    passBadge.textContent = "Tap to Sign In";
+                }
+            }
+
+            if (progressText) {
+                progressText.textContent = count === 1 ? "1 Exhibit Collected" : `${count} Exhibits Collected`;
+            }
+
+            const pct = Math.min(100, Math.round((count / requiredGoal) * 100));
+            if (progressBar) {
+                progressBar.style.width = `${pct}%`;
+            }
+
+            if (completionBanner) {
+                if (count >= requiredGoal) {
+                    completionBanner.classList.remove("hidden");
+                } else {
+                    completionBanner.classList.add("hidden");
+                }
+            }
+
+            if (!grid) return;
+            grid.innerHTML = "";
+
+            const unlockedExhibits = exhibits.filter(ex => unlockedIds.includes(ex.id));
+            if (unlockedExhibits.length === 0) {
+                return;
+            }
+
+            unlockedExhibits.forEach(exhibit => {
+                const card = document.createElement("div");
+                card.className = "bg-white rounded-3xl p-5 shadow-md border-2 border-emerald-400/70 hover:shadow-lg transition-all cursor-pointer flex flex-col justify-between gap-4 animate-pop";
+                card.onclick = () => openDetailModal(exhibit);
+                card.innerHTML = `
+                    <div class="space-y-3">
+                        <div class="flex items-start justify-between gap-2">
+                            <span class="text-xs font-extrabold uppercase tracking-wider text-emerald-800 bg-emerald-100 px-2.5 py-1 rounded-full">
+                                ${escapeHTML(exhibit.id)}
+                            </span>
+                            <span class="text-xs font-bold text-emerald-700 flex items-center gap-1">
+                                <i class="fa-solid fa-circle-check"></i> Collected
+                            </span>
+                        </div>
+                        <div class="flex items-center gap-3.5">
+                            <div class="w-16 h-16 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center shrink-0 overflow-hidden p-1">
+                                ${renderExhibitIconHTML(exhibit.icon, "w-full h-full", "text-3xl")}
+                            </div>
+                            <div class="min-w-0">
+                                <h3 class="font-display text-lg font-bold text-slate-800 leading-tight truncate">${escapeHTML(exhibit.title)}</h3>
+                                <p class="text-xs text-slate-500 mt-0.5 truncate">${escapeHTML(exhibit.era || "")}</p>
+                                <p class="text-xs font-semibold text-amber-700 mt-1 truncate">
+                                    <i class="fa-solid fa-landmark mr-1"></i>${escapeHTML(exhibit.museum)}
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-emerald-700">
+                        <span>${(COUNTRY_INFO[exhibit.country]?.flag || "🌍")} ${escapeHTML(exhibit.country)}</span>
+                        <span class="flex items-center gap-1">View Archive <i class="fa-solid fa-arrow-right"></i></span>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        function promptResetProgress() {
+            const modal = document.getElementById("reset-modal");
+            if (modal) {
+                modal.classList.remove("hidden");
+                modal.classList.add("flex");
+            }
+        }
+
+        function closeResetModal() {
+            const modal = document.getElementById("reset-modal");
+            if (modal) {
+                modal.classList.add("hidden");
+                modal.classList.remove("flex");
+            }
+        }
+
+        function confirmResetProgress() {
+            unlockedIds = [];
+            studentProfile = null;
+            hasCelebratedGoal = false;
+            saveUnlockedState();
+            saveStudentProfile();
+            closeResetModal();
+            renderStudentView();
+            showToast("Collection reset. Please sign in to start a new pass.", "info");
+            openStudentLoginModal(false);
+        }
+
+        // ------------------------------------------
+        // 7. QR SCANNER MODAL & CODE LOOKUP
+        // ------------------------------------------
+        function openScannerModal() {
+            if (!studentProfile) {
+                openStudentLoginModal(false);
+                return;
+            }
+            const modal = document.getElementById("scanner-modal");
+            const statusEl = document.getElementById("scanner-status");
+            const inputEl = document.getElementById("modal-code-input");
+            if (!modal) return;
+
+            if (inputEl) inputEl.value = "";
+            if (statusEl) {
+                statusEl.classList.remove("hidden");
+                statusEl.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-2xl text-amber-400"></i><p>Starting camera...</p>`;
+            }
+
+            modal.classList.remove("hidden");
+            modal.classList.add("flex");
+            startQrScanner();
+        }
+
+        function closeScannerModal() {
+            stopQrScanner();
+            const modal = document.getElementById("scanner-modal");
+            if (modal) {
+                modal.classList.add("hidden");
+                modal.classList.remove("flex");
+            }
+        }
+
+        async function startQrScanner() {
+            const statusEl = document.getElementById("scanner-status");
+            try {
+                if (typeof Html5Qrcode === "undefined") {
+                    throw new Error("QR library unavailable");
+                }
+                if (!html5QrCode) {
+                    html5QrCode = new Html5Qrcode("qr-reader");
+                }
+                if (isScannerRunning) return;
+
+                await html5QrCode.start(
+                    { facingMode: "environment" },
+                    { fps: 10, qrbox: { width: 220, height: 220 } },
+                    (decodedText) => {
+                        const code = decodedText.trim();
+                        closeScannerModal();
+                        processScannedCode(code);
+                    },
+                    () => {}
+                );
+                isScannerRunning = true;
+                if (statusEl) statusEl.classList.add("hidden");
+            } catch (err) {
+                isScannerRunning = false;
+                if (statusEl) {
+                    statusEl.classList.remove("hidden");
+                    statusEl.innerHTML = `
+                        <i class="fa-solid fa-video-slash text-2xl text-amber-400"></i>
+                        <p class="font-semibold text-white">Camera access unavailable</p>
+                        <p class="text-xs text-slate-400">Type the station code below (e.g., EXH-01) to unlock.</p>
+                    `;
+                }
+            }
+        }
+
+        async function stopQrScanner() {
+            if (html5QrCode && isScannerRunning) {
+                try {
+                    await html5QrCode.stop();
+                } catch (err) {
+                    console.warn("Error stopping scanner:", err);
+                }
+                isScannerRunning = false;
+            }
+        }
+
+        function handleModalManualSubmit(event) {
+            event.preventDefault();
+            const inputEl = document.getElementById("modal-code-input");
+            if (!inputEl) return;
+            const code = inputEl.value.trim().toUpperCase();
+            if (!code) return;
+            closeScannerModal();
+            processScannedCode(code);
+        }
+
+        function processScannedCode(rawCode) {
+            const normalized = rawCode.trim().toUpperCase();
+            const found = exhibits.find(ex => ex.id.toUpperCase() === normalized);
+
+            if (!found) {
+                showToast(`Unknown QR station code "${rawCode}". Check the station card!`, "error");
+                return;
+            }
+
+            if (unlockedIds.includes(found.id)) {
+                showToast(`You already collected "${found.title}"! Opening archive...`, "info");
+                openDetailModal(found);
+                return;
+            }
+
+            openTaskModal(found);
+        }
+
+        // ------------------------------------------
+        // 8. 4-STEP EXHIBIT CHALLENGE MODAL
+        // ------------------------------------------
+        function openTaskModal(exhibit) {
+            activeTaskExhibit = exhibit;
+            currentChallengeStep = 1;
+            step2MuseumConfirmed = false;
+            stopActiveSpeech();
+
+            const modal = document.getElementById("task-modal");
+            const badge = document.getElementById("task-code-badge");
+            if (badge) badge.textContent = exhibit.id;
+
+            renderChallengeStep();
+
+            if (modal) {
+                modal.classList.remove("hidden");
+                modal.classList.add("flex");
+            }
+        }
+
+        function closeTaskModal() {
+            stopActiveSpeech();
+            activeTaskExhibit = null;
+            const modal = document.getElementById("task-modal");
+            if (modal) {
+                modal.classList.add("hidden");
+                modal.classList.remove("flex");
+            }
+        }
+
+        function renderStepIndicator() {
+            const bar = document.getElementById("step-indicator-bar");
+            const subtitle = document.getElementById("task-header-subtitle");
+            if (!bar) return;
+
+            const labels = [
+                { num: 1, label: "1. Exhibit", subtitle: "Step 1 of 4: Visual Clue" },
+                { num: 2, label: "2. Museum", subtitle: "Step 2 of 4: Museum & Voice" },
+                { num: 3, label: "3. Country", subtitle: "Step 3 of 4: Country" },
+                { num: 4, label: "4. Speak", subtitle: "Step 4 of 4: Spoken Task" }
+            ];
+
+            const currentObj = labels.find(l => l.num === currentChallengeStep) || labels[0];
+            if (subtitle) subtitle.textContent = currentObj.subtitle;
+
+            bar.innerHTML = labels.map(item => {
+                let stateClass = "bg-white border-slate-200 text-slate-400";
+                if (item.num < currentChallengeStep) {
+                    stateClass = "bg-emerald-600 border-emerald-600 text-white";
+                } else if (item.num === currentChallengeStep) {
+                    stateClass = "bg-amber-500 border-amber-500 text-amber-950 shadow-xs";
+                }
+                return `<div class="py-1.5 px-1 rounded-xl border text-[11px] font-bold transition-all ${stateClass}">${item.label}</div>`;
+            }).join("");
+        }
+
+        function showTaskFeedback(message, type = "error") {
+            const box = document.getElementById("task-feedback");
+            const card = document.getElementById("task-modal-card");
+            if (!box) return;
+
+            box.classList.remove("hidden", "bg-rose-50", "text-rose-800", "border", "border-rose-200", "bg-emerald-50", "text-emerald-800", "border-emerald-200");
+            if (type === "error") {
+                box.classList.add("bg-rose-50", "text-rose-800", "border", "border-rose-200");
+                if (card) {
+                    card.classList.remove("animate-shake");
+                    void card.offsetWidth;
+                    card.classList.add("animate-shake");
+                }
+            } else {
+                box.classList.add("bg-emerald-50", "text-emerald-800", "border", "border-emerald-200");
+            }
+            box.innerHTML = message;
+        }
+
+        function clearTaskFeedback() {
+            const box = document.getElementById("task-feedback");
+            if (box) {
+                box.classList.add("hidden");
+                box.innerHTML = "";
+            }
+        }
+
+        function shuffleArray(arr) {
+            const copy = [...arr];
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            return copy;
+        }
+
+        function renderChallengeStep() {
+            if (!activeTaskExhibit) return;
+            clearTaskFeedback();
+            renderStepIndicator();
+
+            const body = document.getElementById("step-dynamic-body");
+            if (!body) return;
+            const ex = activeTaskExhibit;
+
+            // STEP 1: Visual Image Clue -> Choose Actual Exhibit Photo
+            if (currentChallengeStep === 1) {
+                const distractors = shuffleArray(exhibits.filter(item => item.id !== ex.id)).slice(0, 3);
+                const choices = shuffleArray([ex, ...distractors]);
+
+                body.innerHTML = `
+                    <div class="clue-frame rounded-2xl p-4 border border-amber-200/80 text-center space-y-2">
+                        <span class="inline-block text-[11px] font-bold uppercase tracking-wider text-amber-800 bg-amber-100 px-2.5 py-0.5 rounded-full">
+                            Clue: ${escapeHTML(ex.clueTitle || "Visual Detail")}
+                        </span>
+                        <div class="h-36 flex items-center justify-center">
+                            ${getClueVisualHTML(ex)}
+                        </div>
+                        <p class="text-sm font-bold text-slate-800">${escapeHTML(ex.question)}</p>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        ${choices.map(choice => `
+                            <button type="button" onclick="handleStep1Choice('${escapeHTML(choice.id)}')" class="group bg-slate-50 hover:bg-amber-50 border-2 border-slate-200 hover:border-amber-400 rounded-2xl p-2.5 text-center transition-all flex flex-col items-center gap-2 cursor-pointer active:scale-95">
+                                <div class="w-full h-24 rounded-xl overflow-hidden bg-white border border-slate-200 flex items-center justify-center">
+                                    ${renderExhibitIconHTML(choice.icon, "w-full h-full", "text-3xl")}
+                                </div>
+                                <span class="text-xs font-bold text-slate-800 group-hover:text-amber-950 leading-tight line-clamp-2">${escapeHTML(choice.title)}</span>
+                            </button>
+                        `).join("")}
+                    </div>
+                `;
+                return;
+            }
+
+            // STEP 2: Which museum does this exhibit belong to? + Say "This exhibit belongs to [museum]"
+            if (currentChallengeStep === 2) {
+                const targetMuseum = ex.museum;
+                const otherMuseums = shuffleArray(MUSEUM_POOL.filter(m => m !== targetMuseum)).slice(0, 3);
+                const museumChoices = shuffleArray([targetMuseum, ...otherMuseums]);
+                const requiredMuseumSentence = `This exhibit belongs to ${targetMuseum}`;
+
+                body.innerHTML = `
+                    <div class="flex items-center gap-3 bg-emerald-50 border border-emerald-200 rounded-2xl p-3">
+                        <div class="w-12 h-12 rounded-xl overflow-hidden bg-white border border-emerald-200 shrink-0 flex items-center justify-center">
+                            ${renderExhibitIconHTML(ex.icon, "w-full h-full", "text-2xl")}
+                        </div>
+                        <div>
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Identified Exhibit</span>
+                            <h4 class="font-display font-bold text-base text-slate-800">${escapeHTML(ex.title)}</h4>
+                        </div>
+                    </div>
+
+                    <div class="space-y-2.5">
+                        <p class="font-display font-bold text-base text-slate-800">Which museum does this exhibit belong to?</p>
+                        <div id="step2-museum-grid" class="grid grid-cols-2 gap-3">
+                            ${museumChoices.map(museumName => {
+                                const isSelectedCorrect = step2MuseumConfirmed && museumName === targetMuseum;
+                                const btnStyle = isSelectedCorrect
+                                    ? "bg-emerald-50 border-emerald-500 ring-2 ring-emerald-300"
+                                    : "bg-slate-50 hover:bg-sky-50 border-slate-200 hover:border-sky-400";
+                                return `
+                                    <button type="button" onclick="handleStep2MuseumChoice(this)" data-museum="${escapeHTML(museumName)}" class="border-2 rounded-2xl p-2.5 text-center transition-all flex flex-col items-center gap-2 cursor-pointer active:scale-95 ${btnStyle}">
+                                        ${renderMuseumPhotoHTML(museumName, "h-20")}
+                                        <span class="text-xs font-bold text-slate-800 leading-tight">${escapeHTML(museumName)}</span>
+                                    </button>
+                                `;
+                            }).join("")}
+                        </div>
+                    </div>
+
+                    <!-- Spoken Confirmation Box (Appears once student picks the right museum) -->
+                    <div id="step2-speech-box" class="${step2MuseumConfirmed ? "" : "hidden"} bg-amber-50 border-2 border-amber-300 rounded-2xl p-4 text-center space-y-3 animate-pop">
+                        <div class="text-xs font-bold uppercase tracking-wider text-amber-800">
+                            Now say this sentence out loud:
+                        </div>
+                        <p class="font-display text-lg font-bold text-slate-900 bg-white border border-amber-200 rounded-xl py-2.5 px-3 shadow-xs">
+                            "${escapeHTML(requiredMuseumSentence)}"
+                        </p>
+                        <div id="step2-transcript" class="text-xs font-semibold text-slate-500 min-h-[1.25rem]"></div>
+                        <div class="flex flex-col sm:flex-row items-center justify-center gap-2">
+                            <button type="button" id="step2-mic-btn" onclick="startStep2MuseumSpeech()" class="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-5 py-2.5 rounded-xl text-xs flex items-center justify-center gap-2 shadow-sm cursor-pointer">
+                                <i class="fa-solid fa-microphone"></i>
+                                <span>Speak Sentence</span>
+                            </button>
+                            <button type="button" onclick="advanceToStep3()" class="w-full sm:w-auto bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 font-semibold px-4 py-2.5 rounded-xl text-xs cursor-pointer">
+                                I Said It Out Loud <i class="fa-solid fa-arrow-right ml-1"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+                return;
+            }
+
+            // STEP 3: Identify the Country (with Country Flags)
+            if (currentChallengeStep === 3) {
+                const targetCountry = ex.country;
+                const allCountries = Object.keys(COUNTRY_INFO);
+                const otherCountries = shuffleArray(allCountries.filter(c => c !== targetCountry)).slice(0, 3);
+                const countryChoices = shuffleArray([targetCountry, ...otherCountries]);
+
+                body.innerHTML = `
+                    <div class="bg-sky-50 border border-sky-200 rounded-2xl p-3.5 flex items-center gap-3">
+                        <img src="${escapeHTML(MUSEUM_IMAGES[ex.museum] || '')}" alt="${escapeHTML(ex.museum)}" onerror="this.style.display='none'" class="w-16 h-12 object-cover rounded-xl border border-sky-200 shrink-0">
+                        <div>
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-sky-700">Home Museum</span>
+                            <h4 class="font-display font-bold text-base text-slate-800">${escapeHTML(ex.museum)}</h4>
+                        </div>
+                    </div>
+
+                    <p class="font-display font-bold text-base text-slate-800">Which country is this museum located in?</p>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        ${countryChoices.map(countryName => {
+                            const region = COUNTRY_INFO[countryName]?.region || "World";
+                            return `
+                                <button type="button" onclick="handleStep3CountryChoice('${escapeHTML(countryName)}')" class="bg-slate-50 hover:bg-sky-50 border-2 border-slate-200 hover:border-sky-400 rounded-2xl p-3 text-left transition-all flex items-center gap-3 cursor-pointer active:scale-95">
+                                    ${renderCountryFlagHTML(countryName)}
+                                    <div>
+                                        <div class="font-bold text-sm text-slate-800">${escapeHTML(countryName)}</div>
+                                        <div class="text-[11px] text-slate-500">${escapeHTML(region)}</div>
+                                    </div>
+                                </button>
+                            `;
+                        }).join("")}
+                    </div>
+                `;
+                return;
+            }
+
+            // STEP 4: Final Spoken Task Phrase -> Complete & Unlock Exhibit
+            if (currentChallengeStep === 4) {
+                const phrase = ex.spokenPhrase || "This exhibit is cool!";
+                body.innerHTML = `
+                    <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 text-center space-y-3">
+                        <div class="w-12 h-12 rounded-full bg-emerald-600 text-white text-xl flex items-center justify-center mx-auto shadow-sm">
+                            <i class="fa-solid fa-microphone-lines"></i>
+                        </div>
+                        <div>
+                            <span class="text-xs font-bold uppercase tracking-wider text-emerald-700">Final Spoken Challenge</span>
+                            <h4 class="font-display text-lg font-bold text-slate-800 mt-0.5">Say this phrase out loud to collect your exhibit:</h4>
+                        </div>
+                        <div class="bg-white border-2 border-emerald-300 rounded-2xl py-3.5 px-4 shadow-xs">
+                            <p class="font-display text-xl font-bold text-emerald-950">"${escapeHTML(phrase)}"</p>
+                        </div>
+                        <div id="step4-transcript" class="text-xs font-semibold text-slate-600 min-h-[1.25rem]"></div>
+                        <div class="flex flex-col sm:flex-row items-center justify-center gap-2.5 pt-1">
+                            <button type="button" id="step4-mic-btn" onclick="startStep4FinalSpeech()" class="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-6 py-3 rounded-2xl text-sm flex items-center justify-center gap-2 shadow-md cursor-pointer active:scale-95">
+                                <i class="fa-solid fa-microphone"></i>
+                                <span>Tap & Speak Phrase</span>
+                            </button>
+                            <button type="button" onclick="completeExhibitUnlock()" class="w-full sm:w-auto bg-amber-500 hover:bg-amber-400 text-amber-950 font-bold px-5 py-3 rounded-2xl text-sm flex items-center justify-center gap-2 shadow-sm cursor-pointer active:scale-95">
+                                <i class="fa-solid fa-check"></i>
+                                <span>I Said It! Collect Exhibit</span>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }
+        }
+
+        function handleStep1Choice(selectedId) {
+            if (!activeTaskExhibit) return;
+            if (selectedId === activeTaskExhibit.id) {
+                currentChallengeStep = 2;
+                step2MuseumConfirmed = false;
+                renderChallengeStep();
+            } else {
+                showTaskFeedback(`<i class="fa-solid fa-circle-info mr-1.5"></i>Not quite! Hint: ${escapeHTML(activeTaskExhibit.hint || "Look closely at the visual clue above.")}`, "error");
+            }
+        }
+
+        function handleStep2MuseumChoice(btnEl) {
+            if (!activeTaskExhibit || !btnEl) return;
+            const chosenMuseum = btnEl.getAttribute("data-museum");
+            if (chosenMuseum === activeTaskExhibit.museum) {
+                step2MuseumConfirmed = true;
+                renderChallengeStep();
+            } else {
+                showTaskFeedback(`<i class="fa-solid fa-landmark mr-1.5"></i>Not that museum! Think about where <strong>${escapeHTML(activeTaskExhibit.title)}</strong> is housed.`, "error");
+            }
+        }
+
+        function advanceToStep3() {
+            stopActiveSpeech();
+            currentChallengeStep = 3;
+            renderChallengeStep();
+        }
+
+        function normalizeSpeechText(text) {
+            return (text || "")
+                .toLowerCase()
+                .replace(/[^a-z0-9\s]/g, " ")
+                .replace(/\s+/g, " ")
+                .trim();
+        }
+
+        function stopActiveSpeech() {
+            if (activeSpeechRecognition) {
+                try {
+                    activeSpeechRecognition.abort();
+                } catch (e) {}
+                activeSpeechRecognition = null;
+            }
+            isMicListening = false;
+        }
+
+        function startStep2MuseumSpeech() {
+            if (!activeTaskExhibit) return;
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            const transcriptEl = document.getElementById("step2-transcript");
+            const micBtn = document.getElementById("step2-mic-btn");
+
+            if (!SpeechRecognition) {
+                if (transcriptEl) {
+                    transcriptEl.innerHTML = `<span class="text-amber-800">Voice recognition isn't supported in this browser — say it aloud to your partner and click <strong>"I Said It Out Loud"</strong>!</span>`;
+                }
+                return;
+            }
+
+            stopActiveSpeech();
+            const recognition = new SpeechRecognition();
+            recognition.lang = "en-US";
+            recognition.interimResults = true;
+            recognition.maxAlternatives = 1;
+            activeSpeechRecognition = recognition;
+            isMicListening = true;
+
+            if (micBtn) {
+                micBtn.classList.add("mic-listening");
+                micBtn.innerHTML = `<i class="fa-solid fa-waveform-lines"></i> <span>Listening...</span>`;
+            }
+            if (transcriptEl) {
+                transcriptEl.textContent = "Listening... speak clearly!";
+            }
+
+            const targetNorm = normalizeSpeechText(`This exhibit belongs to ${activeTaskExhibit.museum}`);
+            const museumNorm = normalizeSpeechText(activeTaskExhibit.museum);
+
+            recognition.onresult = (event) => {
+                let spoken = "";
+                for (let i = event.resultIndex; i < event.results.length; i++) {
+                    spoken += event.results[i][0].transcript;
+                }
+                if (transcriptEl) {
+                    transcriptEl.textContent = `Heard: "${spoken}"`;
+                }
+                const spokenNorm = normalizeSpeechText(spoken);
+                if (spokenNorm.includes(targetNorm) || (spokenNorm.includes("belongs to") && spokenNorm.includes(museumNorm))) {
+                    stopActiveSpeech();
+                    showTaskFeedback(`<i class="fa-solid fa-circle-check mr-1.5"></i>Great pronunciation! Moving to Step 3...`, "success");
+                    setTimeout(() => advanceToStep3(), 700);
+                }
+            };
+
+            recognition.onerror = () => {
+                stopActiveSpeech();
+                if (micBtn) {
+                    micBtn.classList.remove("mic-listening");
+                    micBtn.innerHTML = `<i class="fa-solid fa-microphone"></i> <span>Try Again</span>`;
+                }
+                if (transcriptEl) {
+                    transcriptEl.textContent = "Couldn't hear clearly. Try again or tap 'I Said It Out Loud'.";
+                }
+            };
+
+            recognition.onend = () => {
+                isMicListening = false;
+                if (micBtn) {
+                    micBtn.classList.remove("mic-listening");
+                    micBtn.innerHTML = `<i class="fa-solid fa-microphone"></i> <span>Speak Sentence</span>`;
+                }
+            };
+
+            recognition.start();
+        }
+
+        function handleStep3CountryChoice(chosenCountry) {
+            if (!activeTaskExhibit) return;
+            if (chosenCountry === activeTaskExhibit.country) {
+                currentChallengeStep = 4;
+                renderChallengeStep();
+            } else {
+                showTaskFeedback(`<i class="fa-solid fa-earth-americas mr-1.5"></i>Not ${escapeHTML(chosenCountry)}! Where is <strong>${escapeHTML(activeTaskExhibit.museum)}</strong> located?`, "error");
+            }
+        }
+
+        function startStep4FinalSpeech() {
+            if (!activeTaskExhibit) return;
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            const transcriptEl = document.getElementById("step4-transcript");
+            const micBtn = document.getElementById("step4-mic-btn");
+
+            if (!SpeechRecognition) {
+                if (transcriptEl) {
+                    transcriptEl.innerHTML = `<span class="text-amber-800">Microphone speech-to-text unavailable here — say the phrase aloud and click <strong>"I Said It! Collect Exhibit"</strong>!</span>`;
+                }
+                return;
+            }
+
+            stopActiveSpeech();
+            const recognition = new SpeechRecognition();
+            recognition.lang = "en-US";
+            recognition.interimResults = true;
+            recognition.maxAlternatives = 1;
+            activeSpeechRecognition = recognition;
+            isMicListening = true;
+
+            if (micBtn) {
+                micBtn.classList.add("mic-listening");
+                micBtn.innerHTML = `<i class="fa-solid fa-waveform-lines"></i> <span>Listening...</span>`;
+            }
+            if (transcriptEl) {
+                transcriptEl.textContent = "Listening... say the phrase out loud!";
+            }
+
+            const targetNorm = normalizeSpeechText(activeTaskExhibit.spokenPhrase || "This exhibit is cool!");
+            const targetWords = targetNorm.split(" ").filter(w => w.length > 2);
+
+            recognition.onresult = (event) => {
+                let spoken = "";
+                for (let i = event.resultIndex; i < event.results.length; i++) {
+                    spoken += event.results[i][0].transcript;
+                }
+                if (transcriptEl) {
+                    transcriptEl.textContent = `Heard: "${spoken}"`;
+                }
+                const spokenNorm = normalizeSpeechText(spoken);
+                const matchedWords = targetWords.filter(w => spokenNorm.includes(w));
+                if (spokenNorm.includes(targetNorm) || (targetWords.length > 0 && matchedWords.length >= Math.ceil(targetWords.length * 0.7))) {
+                    stopActiveSpeech();
+                    completeExhibitUnlock();
+                }
+            };
+
+            recognition.onerror = () => {
+                stopActiveSpeech();
+                if (micBtn) {
+                    micBtn.classList.remove("mic-listening");
+                    micBtn.innerHTML = `<i class="fa-solid fa-microphone"></i> <span>Try Again</span>`;
+                }
+                if (transcriptEl) {
+                    transcriptEl.textContent = "Couldn't hear clearly. Try again or tap 'I Said It! Collect Exhibit'.";
+                }
+            };
+
+            recognition.onend = () => {
+                isMicListening = false;
+                if (micBtn) {
+                    micBtn.classList.remove("mic-listening");
+                    micBtn.innerHTML = `<i class="fa-solid fa-microphone"></i> <span>Tap & Speak Phrase</span>`;
+                }
+            };
+
+            recognition.start();
+        }
+
+        function completeExhibitUnlock() {
+            if (!activeTaskExhibit) return;
+            const unlockedExhibit = activeTaskExhibit;
+
+            if (!unlockedIds.includes(unlockedExhibit.id)) {
+                unlockedIds.push(unlockedExhibit.id);
+                saveUnlockedState();
+            }
+
+            closeTaskModal();
+            renderStudentView();
+
+            if (typeof confetti === "function") {
+                confetti({
+                    particleCount: unlockedIds.length >= requiredGoal && !hasCelebratedGoal ? 140 : 65,
+                    spread: 75,
+                    origin: { y: 0.6 }
+                });
+            }
+
+            if (unlockedIds.length >= requiredGoal && !hasCelebratedGoal) {
+                hasCelebratedGoal = true;
+                showToast(`🏆 Mission Complete! You collected ${unlockedIds.length} exhibits!`, "success");
+            } else {
+                showToast(`Collected "${unlockedExhibit.title}"!`, "success");
+            }
+
+            openDetailModal(unlockedExhibit);
+        }
+
+        // ------------------------------------------
+        // 9. DETAIL ARCHIVE MODAL
+        // ------------------------------------------
+        function openDetailModal(exhibit) {
+            const modal = document.getElementById("detail-modal");
+            if (!modal) return;
+
+            document.getElementById("detail-icon").innerHTML = renderExhibitIconHTML(exhibit.icon, "w-full h-full", "text-5xl");
+            document.getElementById("detail-code").textContent = exhibit.id;
+            document.getElementById("detail-era").textContent = exhibit.era || "";
+            document.getElementById("detail-title").textContent = exhibit.title;
+            const flag = COUNTRY_INFO[exhibit.country]?.flag || "🌍";
+            document.getElementById("detail-location-badge").textContent = `${exhibit.museum} • ${flag} ${exhibit.country}`;
+            document.getElementById("detail-clue-thumb").innerHTML = getClueVisualHTML(exhibit);
+            document.getElementById("detail-clue-prompt").textContent = `${exhibit.clueTitle || "Visual Clue"} → ${exhibit.museum} (${exhibit.country})`;
+            document.getElementById("detail-spoken-phrase").textContent = `"${exhibit.spokenPhrase || "This exhibit is cool!"}"`;
+            document.getElementById("detail-description").textContent = exhibit.description || "";
+            document.getElementById("detail-funfact").textContent = exhibit.funFact || "Keep exploring to discover more museum secrets!";
+
+            modal.classList.remove("hidden");
+            modal.classList.add("flex");
+        }
+
+        function closeDetailModal() {
+            const modal = document.getElementById("detail-modal");
+            if (modal) {
+                modal.classList.add("hidden");
+                modal.classList.remove("flex");
+            }
+        }
+
+        // ------------------------------------------
+        // 10. TEACHER VIEW, QR GENERATION & INLINE QR EDITING
+        // ------------------------------------------
+        function renderTeacherView() {
+            const grid = document.getElementById("teacher-exhibits-grid");
+            const searchInput = document.getElementById("teacher-search-input");
+            const countBadge = document.getElementById("teacher-station-count");
+            if (!grid) return;
+
+            const query = (searchInput ? searchInput.value : "").trim().toLowerCase();
+            const filtered = exhibits
+                .map((ex, idx) => ({ ex, idx }))
+                .filter(({ ex }) => {
+                    if (!query) return true;
+                    return (
+                        ex.id.toLowerCase().includes(query) ||
+                        ex.title.toLowerCase().includes(query) ||
+                        ex.museum.toLowerCase().includes(query) ||
+                        ex.country.toLowerCase().includes(query)
+                    );
+                });
+
+            if (countBadge) {
+                countBadge.textContent = `${filtered.length} of ${exhibits.length} QR Stations`;
+            }
+
+            grid.innerHTML = "";
+
+            filtered.forEach(({ ex, idx }) => {
+                const card = document.createElement("div");
+                card.className = "print-card bg-white rounded-3xl p-5 shadow-md border border-slate-200 flex flex-col justify-between gap-4";
+                card.innerHTML = `
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <div class="w-12 h-12 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center shrink-0 overflow-hidden p-1">
+                                ${renderExhibitIconHTML(ex.icon, "w-full h-full", "text-2xl")}
+                            </div>
+                            <div class="min-w-0">
+                                <span class="text-[11px] font-extrabold uppercase tracking-wider text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full">
+                                    Station #${idx + 1}
+                                </span>
+                                <h3 class="font-display font-bold text-base text-slate-800 mt-1 truncate">${escapeHTML(ex.title)}</h3>
+                                <p class="text-xs text-slate-500 truncate">${escapeHTML(ex.museum)} • ${escapeHTML(ex.country)}</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-1 no-print shrink-0">
+                            <button onclick="openEditExhibitModal(${idx})" title="Edit Station" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-amber-100 text-slate-600 hover:text-amber-800 flex items-center justify-center transition-colors cursor-pointer">
+                                <i class="fa-solid fa-pen text-xs"></i>
+                            </button>
+                            <button onclick="deleteExhibit(${idx})" title="Delete Station" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-rose-100 text-slate-600 hover:text-rose-700 flex items-center justify-center transition-colors cursor-pointer">
+                                <i class="fa-solid fa-trash text-xs"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Scannable QR Code Box -->
+                    <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 flex flex-col items-center justify-center gap-2">
+                        <div id="qr-container-${idx}" class="bg-white p-2.5 rounded-xl border border-slate-200 shadow-xs flex items-center justify-center"></div>
+                        <div class="text-center">
+                            <span class="font-mono font-extrabold text-sm text-slate-800 tracking-wider">${escapeHTML(ex.id)}</span>
+                            <p class="text-[11px] text-slate-500">Scan to unlock clue challenge</p>
+                        </div>
+                    </div>
+
+                    <!-- Inline QR Code Editor -->
+                    <div class="no-print space-y-1">
+                        <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider">Edit QR Code Value</label>
+                        <input
+                            type="text"
+                            value="${escapeHTML(ex.id)}"
+                            onchange="updateInlineQRCode(${idx}, this.value)"
+                            class="w-full bg-slate-50 hover:bg-white focus:bg-white border border-slate-300 focus:border-amber-500 rounded-xl px-3 py-1.5 font-mono text-xs font-bold uppercase text-slate-800 focus:outline-none"
+                        >
+                    </div>
+                `;
+                grid.appendChild(card);
+
+                const qrContainer = document.getElementById(`qr-container-${idx}`);
+                if (qrContainer && typeof QRCode !== "undefined") {
+                    new QRCode(qrContainer, {
+                        text: ex.id,
+                        width: 128,
+                        height: 128,
+                        colorDark: "#0f172a",
+                        colorLight: "#ffffff",
+                        correctLevel: QRCode.CorrectLevel.M
+                    });
+                }
+            });
+        }
+
+        function updateInlineQRCode(index, newRawCode) {
+            const newCode = (newRawCode || "").trim().toUpperCase();
+            if (!newCode) {
+                showToast("QR code cannot be empty.", "error");
+                renderTeacherView();
+                return;
+            }
+            const duplicate = exhibits.some((item, i) => i !== index && item.id.toUpperCase() === newCode);
+            if (duplicate) {
+                showToast(`Duplicate QR code "${newCode}" already exists!`, "error");
+                renderTeacherView();
+                return;
+            }
+            const oldCode = exhibits[index].id;
+            exhibits[index].id = newCode;
+            unlockedIds = unlockedIds.map(id => (id === oldCode ? newCode : id));
+            saveExhibitsState();
+            saveUnlockedState();
+            renderTeacherView();
+            renderStudentView();
+            showToast(`Updated QR code to ${newCode}`, "success");
+        }
+
+        function openBulkQRModal() {
+            const modal = document.getElementById("bulk-qr-modal");
+            const countLabel = document.getElementById("bulk-count-label");
+            if (countLabel) countLabel.textContent = exhibits.length;
+            if (modal) {
+                modal.classList.remove("hidden");
+                modal.classList.add("flex");
+            }
+        }
+
+        function closeBulkQRModal() {
+            const modal = document.getElementById("bulk-qr-modal");
+            if (modal) {
+                modal.classList.add("hidden");
+                modal.classList.remove("flex");
+            }
+        }
+
+        function applyBulkQRPrefix(event) {
+            event.preventDefault();
+            const prefixInput = document.getElementById("bulk-prefix-input");
+            const prefix = (prefixInput ? prefixInput.value : "EXH-").trim().toUpperCase();
+            if (!prefix) return;
+
+            const oldToNew = {};
+            exhibits.forEach((ex, i) => {
+                const num = String(i + 1).padStart(2, "0");
+                const updatedId = `${prefix}${num}`;
+                oldToNew[ex.id] = updatedId;
+                ex.id = updatedId;
+            });
+
+            unlockedIds = unlockedIds.map(id => oldToNew[id] || id);
+            saveExhibitsState();
+            saveUnlockedState();
+            closeBulkQRModal();
+            renderTeacherView();
+            renderStudentView();
+            showToast(`Renamed all ${exhibits.length} stations with prefix "${prefix}"!`, "success");
+        }
+
+        function openEditExhibitModal(index) {
+            const modal = document.getElementById("edit-modal");
+            const heading = document.getElementById("edit-modal-heading");
+            if (!modal) return;
+
+            document.getElementById("edit-index").value = index;
+
+            if (index >= 0 && exhibits[index]) {
+                const ex = exhibits[index];
+                heading.textContent = `Edit Station (${ex.id})`;
+                document.getElementById("edit-icon").value = ex.icon || "🏛️";
+                document.getElementById("edit-code").value = ex.id;
+                document.getElementById("edit-title").value = ex.title;
+                document.getElementById("edit-era").value = ex.era || "";
+                document.getElementById("edit-museum").value = ex.museum;
+                document.getElementById("edit-country").value = ex.country;
+                document.getElementById("edit-spoken").value = ex.spokenPhrase || "This exhibit is cool!";
+                document.getElementById("edit-clue-preset").value = ex.clueUrl ? "custom" : (ex.cluePreset || "grasshopper");
+                document.getElementById("edit-clue-title").value = ex.clueTitle || "";
+                document.getElementById("edit-clue-url").value = ex.clueUrl || "";
+                document.getElementById("edit-question").value = ex.question || "";
+                document.getElementById("edit-hint").value = ex.hint || "";
+                document.getElementById("edit-description").value = ex.description || "";
+                document.getElementById("edit-funfact").value = ex.funFact || "";
+            } else {
+                const nextNum = String(exhibits.length + 1).padStart(2, "0");
+                heading.textContent = "Add Custom Exhibit Station";
+                document.getElementById("edit-icon").value = "🏺";
+                document.getElementById("edit-code").value = `EXH-${nextNum}`;
+                document.getElementById("edit-title").value = "";
+                document.getElementById("edit-era").value = "";
+                document.getElementById("edit-museum").value = "National Palace Museum";
+                document.getElementById("edit-country").value = "Taiwan";
+                document.getElementById("edit-spoken").value = "This exhibit is cool!";
+                document.getElementById("edit-clue-preset").value = "grasshopper";
+                document.getElementById("edit-clue-title").value = "";
+                document.getElementById("edit-clue-url").value = "";
+                document.getElementById("edit-question").value = "";
+                document.getElementById("edit-hint").value = "";
+                document.getElementById("edit-description").value = "";
+                document.getElementById("edit-funfact").value = "";
+            }
+
+            modal.classList.remove("hidden");
+            modal.classList.add("flex");
+        }
+
+        function closeEditModal() {
+            const modal = document.getElementById("edit-modal");
+            if (modal) {
+                modal.classList.add("hidden");
+                modal.classList.remove("flex");
+            }
+        }
+
+        function handleCluePresetChange() {
+            const preset = document.getElementById("edit-clue-preset").value;
+            if (preset !== "custom") {
+                document.getElementById("edit-clue-url").value = "";
+            }
+        }
+
+        function handleClueImageUpload(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                document.getElementById("edit-clue-preset").value = "custom";
+                document.getElementById("edit-clue-url").value = e.target.result;
+                showToast("Clue image attached!", "success");
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function saveExhibitForm(event) {
+            event.preventDefault();
+            const index = parseInt(document.getElementById("edit-index").value, 10);
+            const code = document.getElementById("edit-code").value.trim().toUpperCase();
+
+            const duplicate = exhibits.some((item, i) => i !== index && item.id.toUpperCase() === code);
+            if (duplicate) {
+                showToast(`QR code "${code}" is already used by another station.`, "error");
+                return;
+            }
+
+            const presetVal = document.getElementById("edit-clue-preset").value;
+            const urlVal = document.getElementById("edit-clue-url").value.trim();
+
+            const updatedObj = {
+                id: code,
+                icon: document.getElementById("edit-icon").value.trim() || "🏛️",
+                title: document.getElementById("edit-title").value.trim(),
+                era: document.getElementById("edit-era").value.trim(),
+                hintTitle: document.getElementById("edit-clue-title").value.trim() || "Mystery Artifact",
+                museum: document.getElementById("edit-museum").value.trim(),
+                country: document.getElementById("edit-country").value.trim(),
+                spokenPhrase: document.getElementById("edit-spoken").value.trim() || "This exhibit is cool!",
+                cluePreset: presetVal === "custom" ? "grasshopper" : presetVal,
+                clueUrl: presetVal === "custom" ? urlVal : "",
+                clueTitle: document.getElementById("edit-clue-title").value.trim() || "Visual Detail",
+                question: document.getElementById("edit-question").value.trim(),
+                hint: document.getElementById("edit-hint").value.trim(),
+                description: document.getElementById("edit-description").value.trim(),
+                funFact: document.getElementById("edit-funfact").value.trim()
+            };
+
+            if (index >= 0) {
+                const oldCode = exhibits[index].id;
+                exhibits[index] = updatedObj;
+                unlockedIds = unlockedIds.map(id => (id === oldCode ? code : id));
+            } else {
+                exhibits.push(updatedObj);
+            }
+
+            saveExhibitsState();
+            saveUnlockedState();
+            closeEditModal();
+            renderTeacherView();
+            renderStudentView();
+            showToast(`Saved "${updatedObj.title}" (${updatedObj.id})!`, "success");
+        }
+
+        function deleteExhibit(index) {
+            if (exhibits.length <= 1) {
+                showToast("At least one exhibit station must remain.", "error");
+                return;
+            }
+            const removed = exhibits.splice(index, 1)[0];
+            unlockedIds = unlockedIds.filter(id => id !== removed.id);
+            saveExhibitsState();
+            saveUnlockedState();
+            renderTeacherView();
+            renderStudentView();
+            showToast(`Deleted station "${removed.title}".`, "info");
+        }
+
+        function restoreDefaultExhibits() {
+            exhibits = JSON.parse(JSON.stringify(DEFAULT_EXHIBITS));
+            saveExhibitsState();
+            renderTeacherView();
+            renderStudentView();
+            showToast("Restored all 18 default world exhibits!", "success");
+        }
+
+        // ------------------------------------------
+        // 11. EXPORT, IMPORT & SHAREABLE STUDENT LINK
+        // ------------------------------------------
+        function exportJSON() {
+            const payload = {
+                requiredGoal,
+                exhibits
+            };
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = "exhibit-collector-stations.json";
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast("Exported stations JSON file!", "success");
+        }
+
+        function importJSON(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    const list = Array.isArray(parsed) ? parsed : parsed.exhibits;
+                    if (!Array.isArray(list) || list.length === 0) {
+                        throw new Error("Invalid format");
+                    }
+                    exhibits = list;
+                    if ([4, 5, 6].includes(parsed.requiredGoal)) {
+                        requiredGoal = parsed.requiredGoal;
+                        localStorage.setItem(STORAGE_KEY_GOAL, String(requiredGoal));
+                        const goalSelect = document.getElementById("teacher-goal-select");
+                        if (goalSelect) goalSelect.value = String(requiredGoal);
+                    }
+                    saveExhibitsState();
+                    renderTeacherView();
+                    renderStudentView();
+                    showToast(`Imported ${exhibits.length} exhibit stations!`, "success");
+                } catch (err) {
+                    showToast("Invalid JSON file format.", "error");
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = "";
+        }
+
+        function copyShareableLink() {
+            try {
+                const encodedData = btoa(unescape(encodeURIComponent(JSON.stringify(exhibits))));
+                const encodedPwd = btoa(unescape(encodeURIComponent(teacherPassword)));
+                const baseUrl = window.location.href.split("?")[0];
+                const shareUrl = `${baseUrl}?goal=${requiredGoal}&tpwd=${encodeURIComponent(encodedPwd)}&data=${encodeURIComponent(encodedData)}`;
+
+                const tempInput = document.createElement("textarea");
+                tempInput.value = shareUrl;
+                document.body.appendChild(tempInput);
+                tempInput.select();
+                document.execCommand("copy");
+                document.body.removeChild(tempInput);
+
+                showToast("Student link copied to clipboard!", "success");
+            } catch (err) {
+                showToast("Could not generate shareable link.", "error");
+            }
+        }
+
+        // ------------------------------------------
+        // 12. UTILITIES (TOASTS & HTML ESCAPING)
+        // ------------------------------------------
+        function showToast(message, type = "info") {
+            const container = document.getElementById("toast-container");
+            if (!container) return;
+
+            const colors = {
+                success: "bg-emerald-800 text-white border-emerald-600",
+                error: "bg-rose-800 text-white border-rose-600",
+                info: "bg-slate-800 text-white border-slate-600"
+            };
+            const icons = {
+                success: "fa-circle-check text-emerald-300",
+                error: "fa-circle-exclamation text-rose-300",
+                info: "fa-circle-info text-amber-300"
+            };
+
+            const toast = document.createElement("div");
+            toast.className = `pointer-events-auto border px-4 py-3 rounded-2xl shadow-xl text-xs font-semibold flex items-center gap-2.5 animate-pop ${colors[type] || colors.info}`;
+            toast.innerHTML = `<i class="fa-solid ${icons[type] || icons.info} text-sm"></i><span>${escapeHTML(message)}</span>`;
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.opacity = "0";
+                toast.style.transition = "opacity 0.3s ease";
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+
+        function escapeHTML(str) {
+            return String(str || "")
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+    </script>
+</body>
+</html>
