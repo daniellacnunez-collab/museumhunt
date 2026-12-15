@@ -77,6 +77,16 @@
             animation: micPulse 1.4s infinite;
         }
 
+        /* Pulsing speaker ring while TTS audio is playing */
+        @keyframes speakerPulse {
+            0% { box-shadow: 0 0 0 0 rgba(14, 165, 233, 0.55); }
+            70% { box-shadow: 0 0 0 12px rgba(14, 165, 233, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(14, 165, 233, 0); }
+        }
+        .tts-speaking {
+            animation: speakerPulse 1.2s infinite;
+        }
+
         /* Print-specific rules for Teacher QR Stations */
         @media print {
             body * {
@@ -486,7 +496,7 @@
                 <div class="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-3.5">
                     <label class="block font-bold text-emerald-950 mb-1">Step 4: Spoken Task Phrase</label>
                     <input type="text" id="edit-spoken" required placeholder="e.g. This exhibit is cool!" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:border-emerald-500">
-                    <p class="text-[11px] text-emerald-800 mt-1">Students will speak this phrase out loud into their microphone (or use classroom fallback).</p>
+                    <p class="text-[11px] text-emerald-800 mt-1">Students will listen to and repeat this phrase out loud into their microphone (or use classroom fallback).</p>
                 </div>
 
                 <!-- Image Clue Configuration -->
@@ -800,19 +810,14 @@
                 <svg viewBox="0 0 260 150" class="w-full h-full max-h-40" xmlns="http://www.w3.org/2000/svg">
                     <ellipse cx="130" cy="128" rx="78" ry="12" fill="#d97706" opacity="0.25"/>
                     <rect x="64" y="114" width="132" height="14" rx="5" fill="#78350f"/>
-                    <!-- Banded Jasper Layers: Glossy Caramel Skin, Creamy Fat, Savory Lean Layers -->
                     <path d="M74,38 Q130,28 186,38 L192,114 L68,114 Z" rx="14" fill="#9a3412" stroke="#451a03" stroke-width="2.5"/>
-                    <!-- Glossy Brown Rind with Pores -->
                     <path d="M74,38 Q130,28 186,38 L188,54 Q130,46 72,54 Z" fill="#7c2d12"/>
                     <circle cx="96" cy="43" r="1.5" fill="#fdba74" opacity="0.7"/>
                     <circle cx="118" cy="41" r="1.5" fill="#fdba74" opacity="0.7"/>
                     <circle cx="144" cy="42" r="1.5" fill="#fdba74" opacity="0.7"/>
                     <circle cx="166" cy="44" r="1.5" fill="#fdba74" opacity="0.7"/>
-                    <!-- Creamy White Fat Layer -->
                     <path d="M72,54 Q130,46 188,54 L190,74 Q130,68 70,74 Z" fill="#fef3c7"/>
-                    <!-- Rich Reddish-Brown Meat Layer -->
                     <path d="M70,74 Q130,68 190,74 L191,92 Q130,86 69,92 Z" fill="#b45309"/>
-                    <!-- Second Creamy Marbling Layer -->
                     <path d="M69,92 Q130,86 191,92 L192,102 Q130,98 68,102 Z" fill="#fde68a"/>
                     <text x="130" y="144" text-anchor="middle" fill="#78350f" font-size="9.5" font-weight="bold">BANDED JASPER LAYERS</text>
                 </svg>
@@ -820,17 +825,13 @@
             // 3. Mao Gong Ding — 500-Character Bronze Inscription
             maogongding: `
                 <svg viewBox="0 0 260 150" class="w-full h-full max-h-40" xmlns="http://www.w3.org/2000/svg">
-                    <!-- Upright Loop Handles -->
                     <rect x="74" y="18" width="16" height="24" rx="6" fill="none" stroke="#0f766e" stroke-width="5"/>
                     <rect x="170" y="18" width="16" height="24" rx="6" fill="none" stroke="#0f766e" stroke-width="5"/>
-                    <!-- Hemispherical Patinated Bronze Cauldron Body -->
                     <path d="M66,38 L194,38 C194,88 166,108 130,108 C94,108 66,88 66,38 Z" fill="#115e59" stroke="#134e4a" stroke-width="2.5"/>
                     <rect x="62" y="34" width="136" height="8" rx="3" fill="#0d9488"/>
-                    <!-- Three Cabriole Tripod Legs -->
                     <path d="M86,100 L78,134 L92,134 L98,104 Z" fill="#0f766e"/>
                     <path d="M124,106 L123,136 L137,136 L136,106 Z" fill="#0f766e"/>
                     <path d="M174,100 L182,134 L168,134 L162,104 Z" fill="#0f766e"/>
-                    <!-- Ancient Bronze Script Characters -->
                     <text x="130" y="66" text-anchor="middle" fill="#fde047" font-size="13" font-weight="bold" font-family="serif">鼎 銘 五 百 字</text>
                     <text x="130" y="84" text-anchor="middle" fill="#99f6e4" font-size="9" font-weight="bold">500 BRONZE CHARACTERS</text>
                 </svg>
@@ -875,14 +876,10 @@
             suttonhoo: `
                 <svg viewBox="0 0 260 150" class="w-full h-full max-h-40" xmlns="http://www.w3.org/2000/svg">
                     <rect x="40" y="8" width="180" height="134" rx="14" fill="#1e293b"/>
-                    <!-- Iron & Gilded Bronze Dome with Dragon Crest -->
                     <path d="M84,64 C84,26 176,26 176,64 L182,108 L154,126 L106,126 L78,108 Z" fill="#78350f" stroke="#fbbf24" stroke-width="2.5"/>
-                    <!-- Central Crest -->
                     <rect x="125" y="20" width="10" height="44" rx="4" fill="#facc15"/>
-                    <!-- Garnet-Inlaid Eyebrows & Nose Guard -->
                     <path d="M96,68 Q112,58 126,68 M134,68 Q148,58 164,68" stroke="#ef4444" stroke-width="4" fill="none" stroke-linecap="round"/>
                     <rect x="126" y="66" width="8" height="32" rx="3" fill="#facc15"/>
-                    <!-- Eye Cutouts & Mustache -->
                     <ellipse cx="111" cy="76" rx="8" ry="5" fill="#0f172a"/>
                     <ellipse cx="149" cy="76" rx="8" ry="5" fill="#0f172a"/>
                     <path d="M108,102 Q130,94 152,102" stroke="#fbbf24" stroke-width="4" fill="none" stroke-linecap="round"/>
@@ -908,10 +905,8 @@
             parthenon: `
                 <svg viewBox="0 0 260 150" class="w-full h-full max-h-40" xmlns="http://www.w3.org/2000/svg">
                     <rect x="24" y="14" width="212" height="122" rx="12" fill="#f8fafc" stroke="#94a3b8" stroke-width="2.5"/>
-                    <!-- Classical Pediment Triangle & Frieze Band -->
                     <polygon points="36,46 130,20 224,46" fill="#e2e8f0" stroke="#64748b" stroke-width="2"/>
                     <rect x="36" y="46" width="188" height="10" fill="#cbd5e1"/>
-                    <!-- Galloping Marble Relief Horses & Columns -->
                     <path d="M58,118 C64,88 86,78 106,86 L116,74 L126,84 L118,118 Z" fill="#cbd5e1" stroke="#475569" stroke-width="2"/>
                     <path d="M134,118 C140,88 162,78 182,86 L192,74 L202,84 L194,118 Z" fill="#cbd5e1" stroke="#475569" stroke-width="2"/>
                     <rect x="36" y="118" width="188" height="10" fill="#94a3b8"/>
@@ -922,14 +917,10 @@
             harvesters: `
                 <svg viewBox="0 0 260 150" class="w-full h-full max-h-40" xmlns="http://www.w3.org/2000/svg">
                     <rect x="26" y="14" width="208" height="122" rx="12" fill="#fef08a"/>
-                    <!-- Summer Sky -->
                     <rect x="26" y="14" width="208" height="44" rx="10" fill="#bae6fd"/>
-                    <!-- Golden Wheat Field -->
                     <rect x="26" y="54" width="208" height="82" rx="10" fill="#eab308"/>
-                    <!-- Sheaves of Wheat & Shade Tree -->
                     <path d="M56,124 L68,78 L86,78 L98,124 Z" fill="#ca8a04" stroke="#854d0e" stroke-width="2"/>
                     <path d="M112,124 L124,84 L142,84 L154,124 Z" fill="#ca8a04" stroke="#854d0e" stroke-width="2"/>
-                    <!-- Pear Tree Canopy -->
                     <circle cx="192" cy="64" r="28" fill="#15803d"/>
                     <rect x="188" y="88" width="8" height="38" fill="#78350f"/>
                     <text x="130" y="144" text-anchor="middle" fill="#713f12" font-size="9" font-weight="bold">BRUEGEL'S GOLDEN HARVEST</text>
@@ -939,10 +930,8 @@
             madamex: `
                 <svg viewBox="0 0 260 150" class="w-full h-full max-h-40" xmlns="http://www.w3.org/2000/svg">
                     <rect x="55" y="10" width="150" height="130" rx="12" fill="#451a03"/>
-                    <!-- Elegant Profile Head & Updo -->
                     <circle cx="136" cy="30" r="8" fill="#1c1917"/>
                     <path d="M124,34 L116,44 L122,47 L120,54 L132,56 L136,36 Z" fill="#fef3c7"/>
-                    <!-- Sleek Black Evening Gown & Jeweled Strap -->
                     <path d="M114,66 L146,66 L156,132 L104,132 Z" fill="#09090b" stroke="#27272a" stroke-width="2"/>
                     <line x1="120" y1="54" x2="116" y2="68" stroke="#facc15" stroke-width="2.5"/>
                     <line x1="138" y1="54" x2="144" y2="68" stroke="#facc15" stroke-width="2.5"/>
@@ -953,12 +942,9 @@
             strawhat: `
                 <svg viewBox="0 0 260 150" class="w-full h-full max-h-40" xmlns="http://www.w3.org/2000/svg">
                     <rect x="45" y="10" width="170" height="130" rx="14" fill="#0284c7"/>
-                    <!-- Rhythmic Brushstroke Background -->
                     <path d="M55,34 Q90,26 110,38 M155,34 Q185,26 205,38 M55,105 Q95,95 115,110" stroke="#7dd3fc" stroke-width="3" fill="none" stroke-linecap="round"/>
-                    <!-- Wide-Brimmed Yellow Straw Hat -->
                     <ellipse cx="130" cy="48" rx="48" ry="16" fill="#facc15" stroke="#ca8a04" stroke-width="2.5"/>
                     <path d="M104,46 C104,24 156,24 156,46 Z" fill="#fde047" stroke="#ca8a04" stroke-width="2"/>
-                    <!-- Portrait Face & Red Beard -->
                     <ellipse cx="130" cy="68" rx="16" ry="20" fill="#fed7aa"/>
                     <path d="M114,72 Q130,96 146,72" fill="#ea580c"/>
                     <path d="M102,132 L110,92 L150,92 L158,132 Z" fill="#1e3a8a"/>
@@ -968,9 +954,7 @@
             gallerymaps: `
                 <svg viewBox="0 0 260 150" class="w-full h-full max-h-40" xmlns="http://www.w3.org/2000/svg">
                     <rect x="35" y="10" width="190" height="130" rx="14" fill="#e0f2fe" stroke="#b45309" stroke-width="3"/>
-                    <!-- Italian Peninsula "Boot" Silhouette -->
                     <path d="M92,26 L124,28 L138,54 L158,84 L172,94 L164,106 L146,96 L122,66 L96,46 Z" fill="#86efac" stroke="#15803d" stroke-width="2"/>
-                    <!-- Golden Compass Rose -->
                     <circle cx="176" cy="42" r="14" fill="none" stroke="#d97706" stroke-width="1.5"/>
                     <polygon points="176,24 180,38 194,42 180,46 176,60 172,46 158,42 172,38" fill="#f59e0b"/>
                     <text x="130" y="132" text-anchor="middle" fill="#1e3a8a" font-size="9.5" font-weight="bold">120M HALL OF FRESCOED MAPS</text>
@@ -980,11 +964,8 @@
             creationadam: `
                 <svg viewBox="0 0 260 150" class="w-full h-full max-h-40" xmlns="http://www.w3.org/2000/svg">
                     <rect x="26" y="14" width="208" height="122" rx="12" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
-                    <!-- Left Hand (Adam, relaxed) -->
                     <path d="M36,92 L92,84 L116,88 L116,94 L94,94 L82,106 L36,110 Z" fill="#fed7aa" stroke="#9a3412" stroke-width="2"/>
-                    <!-- Right Hand (Creator, reaching purposefully) -->
                     <path d="M224,66 L166,74 L142,82 L142,88 L168,84 L182,94 L224,86 Z" fill="#fde68a" stroke="#9a3412" stroke-width="2"/>
-                    <!-- Spark Gap Between Fingertips -->
                     <circle cx="129" cy="86" r="4" fill="#f59e0b"/>
                     <circle cx="129" cy="86" r="9" fill="none" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="2 2"/>
                     <text x="130" y="128" text-anchor="middle" fill="#78350f" font-size="9.5" font-weight="bold">MICHELANGELO CEILING FRESCO</text>
@@ -994,14 +975,12 @@
             laocoon: `
                 <svg viewBox="0 0 260 150" class="w-full h-full max-h-40" xmlns="http://www.w3.org/2000/svg">
                     <rect x="35" y="10" width="190" height="130" rx="14" fill="#f1f5f9"/>
-                    <!-- Three Classical Marble Figures -->
                     <circle cx="130" cy="34" r="13" fill="#ffffff" stroke="#475569" stroke-width="2"/>
                     <rect x="114" y="48" width="32" height="72" rx="8" fill="#ffffff" stroke="#475569" stroke-width="2"/>
                     <circle cx="88" cy="54" r="10" fill="#e2e8f0" stroke="#64748b" stroke-width="2"/>
                     <rect x="76" y="66" width="24" height="54" rx="6" fill="#e2e8f0" stroke="#64748b" stroke-width="2"/>
                     <circle cx="172" cy="54" r="10" fill="#e2e8f0" stroke="#64748b" stroke-width="2"/>
                     <rect x="160" y="66" width="24" height="54" rx="6" fill="#e2e8f0" stroke="#64748b" stroke-width="2"/>
-                    <!-- Coiling Sea Serpents Wrapping Around -->
                     <path d="M64,96 C94,74 166,112 196,82 C174,62 92,118 68,74" stroke="#0d9488" stroke-width="6" fill="none" stroke-linecap="round"/>
                     <text x="130" y="136" text-anchor="middle" fill="#0f766e" font-size="9" font-weight="bold">COILING SEA SERPENTS</text>
                 </svg>
@@ -1022,10 +1001,8 @@
             ramses: `
                 <svg viewBox="0 0 260 150" class="w-full h-full max-h-40" xmlns="http://www.w3.org/2000/svg">
                     <rect x="40" y="8" width="180" height="134" rx="14" fill="#fef3c7"/>
-                    <!-- Pschent Double Crown -->
                     <path d="M114,52 L118,16 C122,12 138,12 142,16 L146,52 Z" fill="#d97706" stroke="#78350f" stroke-width="2"/>
                     <rect x="108" y="46" width="44" height="12" rx="4" fill="#b45309"/>
-                    <!-- Colossal Granite Pharaoh Bust -->
                     <ellipse cx="130" cy="74" rx="20" ry="22" fill="#d6d3d1" stroke="#57534e" stroke-width="2"/>
                     <path d="M92,134 L102,96 L158,96 L168,134 Z" fill="#a8a29e" stroke="#57534e" stroke-width="2"/>
                     <text x="130" y="145" text-anchor="middle" fill="#78350f" font-size="9" font-weight="bold">11-METER GRANITE PHARAOH</text>
@@ -1035,9 +1012,7 @@
             narmer: `
                 <svg viewBox="0 0 260 150" class="w-full h-full max-h-40" xmlns="http://www.w3.org/2000/svg">
                     <rect x="45" y="8" width="170" height="134" rx="14" fill="#f8fafc"/>
-                    <!-- Shield-Shaped Dark Siltstone Palette -->
                     <path d="M92,20 L168,20 L176,72 C174,112 152,132 130,136 C108,132 86,112 84,72 Z" fill="#334155" stroke="#0f172a" stroke-width="2.5"/>
-                    <!-- Intertwined Serpopards Forming Central Circular Dish -->
                     <circle cx="130" cy="76" r="16" fill="#1e293b" stroke="#94a3b8" stroke-width="2.5"/>
                     <path d="M112,56 Q130,46 148,56" stroke="#cbd5e1" stroke-width="3" fill="none"/>
                     <path d="M112,96 Q130,106 148,96" stroke="#cbd5e1" stroke-width="3" fill="none"/>
@@ -1412,6 +1387,8 @@
         let isScannerRunning = false;
         let activeSpeechRecognition = null;
         let isMicListening = false;
+        let activeTTSButtonId = null;
+        let ttsFallbackTimer = null;
         let hasCelebratedGoal = false;
 
         window.addEventListener("DOMContentLoaded", () => {
@@ -1420,6 +1397,13 @@
             renderTeacherView();
             if (!studentProfile) {
                 openStudentLoginModal(false);
+            }
+            // Preload available speech synthesis voices in browsers that load them asynchronously
+            if ("speechSynthesis" in window) {
+                window.speechSynthesis.getVoices();
+                window.speechSynthesis.onvoiceschanged = () => {
+                    window.speechSynthesis.getVoices();
+                };
             }
         });
 
@@ -1988,13 +1972,126 @@
         }
 
         // ------------------------------------------
-        // 8. 4-STEP EXHIBIT CHALLENGE MODAL
+        // 8. LISTEN & REPEAT TEXT-TO-SPEECH AUDIO (WEB SPEECH SYNTHESIS)
+        // ------------------------------------------
+        function clearTTSButtonHighlights() {
+            if (ttsFallbackTimer) {
+                clearTimeout(ttsFallbackTimer);
+                ttsFallbackTimer = null;
+            }
+            if (activeTTSButtonId) {
+                const prevBtn = document.getElementById(activeTTSButtonId);
+                if (prevBtn) {
+                    prevBtn.classList.remove("tts-speaking", "ring-2", "ring-sky-300");
+                    const iconEl = prevBtn.querySelector("i");
+                    if (iconEl) {
+                        iconEl.classList.remove("fa-beat-fade");
+                    }
+                }
+                activeTTSButtonId = null;
+            }
+        }
+
+        function stopTTSPlayback() {
+            clearTTSButtonHighlights();
+            if ("speechSynthesis" in window) {
+                try {
+                    window.speechSynthesis.cancel();
+                } catch (err) {
+                    console.warn("Speech synthesis cancel warning:", err);
+                }
+            }
+        }
+
+        function pickEnglishVoice() {
+            if (!("speechSynthesis" in window)) return null;
+            const voices = window.speechSynthesis.getVoices();
+            if (!voices || voices.length === 0) return null;
+
+            return (
+                voices.find(v => v.lang === "en-US" && /Google|Samantha|Microsoft|Natural|Daniel|Alex/i.test(v.name)) ||
+                voices.find(v => v.lang === "en-US") ||
+                voices.find(v => v.lang && v.lang.toLowerCase().startsWith("en")) ||
+                null
+            );
+        }
+
+        function speakTargetSentence(text, rate = 0.95, btnId = null, silentOnUnsupported = false) {
+            // Stop microphone recording if currently active so audio doesn't clash
+            stopActiveSpeech();
+            stopTTSPlayback();
+
+            if (!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") {
+                if (!silentOnUnsupported) {
+                    showToast("Audio playback is not supported in this browser. Read the sentence aloud!", "info");
+                }
+                return;
+            }
+
+            try {
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.lang = "en-US";
+                utterance.rate = rate;
+                utterance.pitch = 1.02;
+
+                const preferredVoice = pickEnglishVoice();
+                if (preferredVoice) {
+                    utterance.voice = preferredVoice;
+                }
+
+                const btnEl = btnId ? document.getElementById(btnId) : null;
+                if (btnEl) {
+                    activeTTSButtonId = btnId;
+                    btnEl.classList.add("tts-speaking", "ring-2", "ring-sky-300");
+                    const iconEl = btnEl.querySelector("i");
+                    if (iconEl) {
+                        iconEl.classList.add("fa-beat-fade");
+                    }
+                }
+
+                // Safety timeout in case a mobile browser skips onend
+                const estimatedMs = Math.max(2500, Math.round((text.length * 95) / Math.max(rate, 0.5)) + 1500);
+                ttsFallbackTimer = setTimeout(() => {
+                    clearTTSButtonHighlights();
+                }, estimatedMs);
+
+                utterance.onend = () => {
+                    clearTTSButtonHighlights();
+                };
+
+                utterance.onerror = () => {
+                    clearTTSButtonHighlights();
+                };
+
+                window.speechSynthesis.speak(utterance);
+            } catch (err) {
+                clearTTSButtonHighlights();
+                if (!silentOnUnsupported) {
+                    showToast("Unable to play audio on this device. Say the sentence aloud!", "info");
+                }
+            }
+        }
+
+        function playStep2Audio(rate = 0.95, btnId = "step2-listen-btn") {
+            if (!activeTaskExhibit) return;
+            const sentence = `This exhibit belongs to ${activeTaskExhibit.museum}`;
+            speakTargetSentence(sentence, rate, btnId, false);
+        }
+
+        function playStep4Audio(rate = 0.95, btnId = "step4-listen-btn") {
+            if (!activeTaskExhibit) return;
+            const phrase = activeTaskExhibit.spokenPhrase || "This exhibit is cool!";
+            speakTargetSentence(phrase, rate, btnId, false);
+        }
+
+        // ------------------------------------------
+        // 9. 4-STEP EXHIBIT CHALLENGE MODAL
         // ------------------------------------------
         function openTaskModal(exhibit) {
             activeTaskExhibit = exhibit;
             currentChallengeStep = 1;
             step2MuseumConfirmed = false;
-            stopActiveSpeech();
+            stopAllAudioAndMic();
 
             const modal = document.getElementById("task-modal");
             const badge = document.getElementById("task-code-badge");
@@ -2009,13 +2106,18 @@
         }
 
         function closeTaskModal() {
-            stopActiveSpeech();
+            stopAllAudioAndMic();
             activeTaskExhibit = null;
             const modal = document.getElementById("task-modal");
             if (modal) {
                 modal.classList.add("hidden");
                 modal.classList.remove("flex");
             }
+        }
+
+        function stopAllAudioAndMic() {
+            stopActiveSpeech();
+            stopTTSPlayback();
         }
 
         function renderStepIndicator() {
@@ -2025,9 +2127,9 @@
 
             const labels = [
                 { num: 1, label: "1. Exhibit", subtitle: "Step 1 of 4: Visual Clue" },
-                { num: 2, label: "2. Museum", subtitle: "Step 2 of 4: Museum & Voice" },
+                { num: 2, label: "2. Museum", subtitle: "Step 2 of 4: Museum & Listen/Repeat" },
                 { num: 3, label: "3. Country", subtitle: "Step 3 of 4: Country" },
-                { num: 4, label: "4. Speak", subtitle: "Step 4 of 4: Spoken Task" }
+                { num: 4, label: "4. Speak", subtitle: "Step 4 of 4: Listen & Repeat" }
             ];
 
             const currentObj = labels.find(l => l.num === currentChallengeStep) || labels[0];
@@ -2082,6 +2184,7 @@
 
         function renderChallengeStep() {
             if (!activeTaskExhibit) return;
+            stopAllAudioAndMic();
             clearTaskFeedback();
             renderStepIndicator();
 
@@ -2118,7 +2221,7 @@
                 return;
             }
 
-            // STEP 2: Which museum does this exhibit belong to? + Say "This exhibit belongs to [museum]"
+            // STEP 2: Which museum does this exhibit belong to? + Listen & Repeat "This exhibit belongs to [museum]"
             if (currentChallengeStep === 2) {
                 const targetMuseum = ex.museum;
                 const otherMuseums = shuffleArray(MUSEUM_POOL.filter(m => m !== targetMuseum)).slice(0, 3);
@@ -2154,11 +2257,24 @@
                         </div>
                     </div>
 
-                    <!-- Spoken Confirmation Box (Appears once student picks the right museum) -->
+                    <!-- Listen & Repeat Confirmation Box (Appears once student picks the right museum) -->
                     <div id="step2-speech-box" class="${step2MuseumConfirmed ? "" : "hidden"} bg-amber-50 border-2 border-amber-300 rounded-2xl p-4 text-center space-y-3 animate-pop">
-                        <div class="text-xs font-bold uppercase tracking-wider text-amber-800">
-                            Now say this sentence out loud:
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="text-xs font-bold uppercase tracking-wider text-amber-800 flex items-center gap-1.5">
+                                <i class="fa-solid fa-headphones text-sky-600"></i> Listen & Repeat Out Loud:
+                            </span>
+                            <div class="flex items-center gap-1.5">
+                                <button type="button" id="step2-listen-btn" onclick="playStep2Audio(0.95, 'step2-listen-btn')" class="bg-sky-600 hover:bg-sky-700 text-white font-bold px-3 py-1.5 rounded-xl text-xs flex items-center gap-1.5 shadow-xs transition-all cursor-pointer active:scale-95">
+                                    <i class="fa-solid fa-volume-high"></i>
+                                    <span>Listen</span>
+                                </button>
+                                <button type="button" id="step2-slow-btn" onclick="playStep2Audio(0.68, 'step2-slow-btn')" class="bg-white hover:bg-sky-50 border border-sky-300 text-sky-800 font-bold px-2.5 py-1.5 rounded-xl text-xs flex items-center gap-1 transition-all cursor-pointer active:scale-95" title="Listen slowly">
+                                    <i class="fa-solid fa-turtle text-sky-600"></i>
+                                    <span>Slow</span>
+                                </button>
+                            </div>
                         </div>
+
                         <p class="font-display text-lg font-bold text-slate-900 bg-white border border-amber-200 rounded-xl py-2.5 px-3 shadow-xs">
                             "${escapeHTML(requiredMuseumSentence)}"
                         </p>
@@ -2174,6 +2290,14 @@
                         </div>
                     </div>
                 `;
+
+                if (step2MuseumConfirmed) {
+                    setTimeout(() => {
+                        if (currentChallengeStep === 2 && step2MuseumConfirmed && activeTaskExhibit) {
+                            speakTargetSentence(requiredMuseumSentence, 0.95, "step2-listen-btn", true);
+                        }
+                    }, 180);
+                }
                 return;
             }
 
@@ -2213,7 +2337,7 @@
                 return;
             }
 
-            // STEP 4: Final Spoken Task Phrase -> Complete & Unlock Exhibit
+            // STEP 4: Final Spoken Task Phrase (Listen & Repeat) -> Complete & Unlock Exhibit
             if (currentChallengeStep === 4) {
                 const phrase = ex.spokenPhrase || "This exhibit is cool!";
                 body.innerHTML = `
@@ -2223,8 +2347,21 @@
                         </div>
                         <div>
                             <span class="text-xs font-bold uppercase tracking-wider text-emerald-700">Final Spoken Challenge</span>
-                            <h4 class="font-display text-lg font-bold text-slate-800 mt-0.5">Say this phrase out loud to collect your exhibit:</h4>
+                            <h4 class="font-display text-lg font-bold text-slate-800 mt-0.5">Listen & repeat this phrase out loud to collect your exhibit:</h4>
                         </div>
+
+                        <!-- Listen & Slow Audio Controls -->
+                        <div class="flex items-center justify-center gap-2">
+                            <button type="button" id="step4-listen-btn" onclick="playStep4Audio(0.95, 'step4-listen-btn')" class="bg-sky-600 hover:bg-sky-700 text-white font-bold px-4 py-2 rounded-xl text-xs flex items-center gap-1.5 shadow-xs transition-all cursor-pointer active:scale-95">
+                                <i class="fa-solid fa-volume-high"></i>
+                                <span>Listen</span>
+                            </button>
+                            <button type="button" id="step4-slow-btn" onclick="playStep4Audio(0.68, 'step4-slow-btn')" class="bg-white hover:bg-sky-50 border border-sky-300 text-sky-800 font-bold px-3.5 py-2 rounded-xl text-xs flex items-center gap-1.5 transition-all cursor-pointer active:scale-95" title="Listen slowly">
+                                <i class="fa-solid fa-turtle text-sky-600"></i>
+                                <span>Slow (0.7x)</span>
+                            </button>
+                        </div>
+
                         <div class="bg-white border-2 border-emerald-300 rounded-2xl py-3.5 px-4 shadow-xs">
                             <p class="font-display text-xl font-bold text-emerald-950">"${escapeHTML(phrase)}"</p>
                         </div>
@@ -2241,6 +2378,12 @@
                         </div>
                     </div>
                 `;
+
+                setTimeout(() => {
+                    if (currentChallengeStep === 4 && activeTaskExhibit) {
+                        speakTargetSentence(phrase, 0.95, "step4-listen-btn", true);
+                    }
+                }, 180);
             }
         }
 
@@ -2267,7 +2410,7 @@
         }
 
         function advanceToStep3() {
-            stopActiveSpeech();
+            stopAllAudioAndMic();
             currentChallengeStep = 3;
             renderChallengeStep();
         }
@@ -2292,13 +2435,14 @@
 
         function startStep2MuseumSpeech() {
             if (!activeTaskExhibit) return;
+            stopTTSPlayback();
             const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
             const transcriptEl = document.getElementById("step2-transcript");
             const micBtn = document.getElementById("step2-mic-btn");
 
             if (!SpeechRecognition) {
                 if (transcriptEl) {
-                    transcriptEl.innerHTML = `<span class="text-amber-800">Voice recognition isn't supported in this browser — say it aloud to your partner and click <strong>"I Said It Out Loud"</strong>!</span>`;
+                    transcriptEl.innerHTML = `<span class="text-amber-800">Voice recognition isn't supported in this browser — listen, repeat it aloud, and click <strong>"I Said It Out Loud"</strong>!</span>`;
                 }
                 return;
             }
@@ -2316,7 +2460,7 @@
                 micBtn.innerHTML = `<i class="fa-solid fa-waveform-lines"></i> <span>Listening...</span>`;
             }
             if (transcriptEl) {
-                transcriptEl.textContent = "Listening... speak clearly!";
+                transcriptEl.textContent = "Listening... repeat the sentence clearly!";
             }
 
             const targetNorm = normalizeSpeechText(`This exhibit belongs to ${activeTaskExhibit.museum}`);
@@ -2345,7 +2489,7 @@
                     micBtn.innerHTML = `<i class="fa-solid fa-microphone"></i> <span>Try Again</span>`;
                 }
                 if (transcriptEl) {
-                    transcriptEl.textContent = "Couldn't hear clearly. Try again or tap 'I Said It Out Loud'.";
+                    transcriptEl.textContent = "Couldn't hear clearly. Tap Listen to hear it again, or click 'I Said It Out Loud'.";
                 }
             };
 
@@ -2372,13 +2516,14 @@
 
         function startStep4FinalSpeech() {
             if (!activeTaskExhibit) return;
+            stopTTSPlayback();
             const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
             const transcriptEl = document.getElementById("step4-transcript");
             const micBtn = document.getElementById("step4-mic-btn");
 
             if (!SpeechRecognition) {
                 if (transcriptEl) {
-                    transcriptEl.innerHTML = `<span class="text-amber-800">Microphone speech-to-text unavailable here — say the phrase aloud and click <strong>"I Said It! Collect Exhibit"</strong>!</span>`;
+                    transcriptEl.innerHTML = `<span class="text-amber-800">Microphone speech-to-text unavailable here — listen, repeat the phrase aloud, and click <strong>"I Said It! Collect Exhibit"</strong>!</span>`;
                 }
                 return;
             }
@@ -2396,7 +2541,7 @@
                 micBtn.innerHTML = `<i class="fa-solid fa-waveform-lines"></i> <span>Listening...</span>`;
             }
             if (transcriptEl) {
-                transcriptEl.textContent = "Listening... say the phrase out loud!";
+                transcriptEl.textContent = "Listening... repeat the phrase out loud!";
             }
 
             const targetNorm = normalizeSpeechText(activeTaskExhibit.spokenPhrase || "This exhibit is cool!");
@@ -2425,7 +2570,7 @@
                     micBtn.innerHTML = `<i class="fa-solid fa-microphone"></i> <span>Try Again</span>`;
                 }
                 if (transcriptEl) {
-                    transcriptEl.textContent = "Couldn't hear clearly. Try again or tap 'I Said It! Collect Exhibit'.";
+                    transcriptEl.textContent = "Couldn't hear clearly. Tap Listen to hear it again, or tap 'I Said It! Collect Exhibit'.";
                 }
             };
 
@@ -2442,6 +2587,7 @@
 
         function completeExhibitUnlock() {
             if (!activeTaskExhibit) return;
+            stopAllAudioAndMic();
             const unlockedExhibit = activeTaskExhibit;
 
             if (!unlockedIds.includes(unlockedExhibit.id)) {
@@ -2471,7 +2617,7 @@
         }
 
         // ------------------------------------------
-        // 9. DETAIL ARCHIVE MODAL
+        // 10. DETAIL ARCHIVE MODAL
         // ------------------------------------------
         function openDetailModal(exhibit) {
             const modal = document.getElementById("detail-modal");
@@ -2502,7 +2648,7 @@
         }
 
         // ------------------------------------------
-        // 10. TEACHER VIEW, QR GENERATION & INLINE QR EDITING
+        // 11. TEACHER VIEW, QR GENERATION & INLINE QR EDITING
         // ------------------------------------------
         function renderTeacherView() {
             const grid = document.getElementById("teacher-exhibits-grid");
@@ -2801,7 +2947,7 @@
         }
 
         // ------------------------------------------
-        // 11. EXPORT, IMPORT & SHAREABLE STUDENT LINK
+        // 12. EXPORT, IMPORT & SHAREABLE STUDENT LINK
         // ------------------------------------------
         function exportJSON() {
             const payload = {
@@ -2871,7 +3017,7 @@
         }
 
         // ------------------------------------------
-        // 12. UTILITIES (TOASTS & HTML ESCAPING)
+        // 13. UTILITIES (TOASTS & HTML ESCAPING)
         // ------------------------------------------
         function showToast(message, type = "info") {
             const container = document.getElementById("toast-container");
