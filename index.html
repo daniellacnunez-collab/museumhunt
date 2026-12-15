@@ -284,26 +284,135 @@
                 </div>
             </div>
 
-            <!-- Search & Filter Bar for Managing All 18+ Stations -->
-            <div class="bg-white border border-slate-200 rounded-2xl p-3.5 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 no-print">
-                <div class="relative flex-1">
-                    <i class="fa-solid fa-magnifying-glass text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 text-xs"></i>
-                    <input 
-                        type="text" 
-                        id="teacher-search-input" 
-                        oninput="renderTeacherView()" 
-                        placeholder="Filter stations by QR code, exhibit name, museum, or country..." 
-                        class="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3.5 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:border-amber-500 focus:bg-white"
-                    >
+            <!-- Teacher Sub-Navigation: QR Stations vs Student Roster -->
+            <div class="flex flex-wrap items-center justify-between gap-3 bg-white border border-slate-200 rounded-2xl p-2 shadow-xs no-print">
+                <div class="flex items-center gap-1.5 w-full sm:w-auto">
+                    <button id="subtab-stations" onclick="switchTeacherSubtab('stations')" class="flex-1 sm:flex-initial px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-2 bg-amber-500 text-amber-950 shadow-xs cursor-pointer">
+                        <i class="fa-solid fa-qrcode"></i>
+                        <span id="subtab-stations-label">QR Stations (18)</span>
+                    </button>
+                    <button id="subtab-roster" onclick="switchTeacherSubtab('roster')" class="flex-1 sm:flex-initial px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-2 text-slate-600 hover:bg-slate-100 cursor-pointer">
+                        <i class="fa-solid fa-clipboard-list"></i>
+                        <span>Student Roster & Progress</span>
+                        <span id="subtab-roster-badge" class="bg-slate-200 text-slate-800 text-[11px] font-extrabold px-2 py-0.5 rounded-full">0</span>
+                    </button>
                 </div>
-                <div class="flex items-center justify-between sm:justify-end gap-2 text-xs text-slate-500">
-                    <span id="teacher-station-count" class="font-bold text-slate-700 bg-slate-100 px-3 py-1.5 rounded-xl">18 QR Stations Ready</span>
+                <span class="text-xs text-slate-500 px-2 hidden md:inline">
+                    Each student's scanned exhibits are stored under their Class, Group & Name.
+                </span>
+            </div>
+
+            <!-- SUB-VIEW A: QR STATIONS -->
+            <div id="teacher-subview-stations" class="space-y-5">
+                <!-- Search & Filter Bar for Managing All 18+ Stations -->
+                <div class="bg-white border border-slate-200 rounded-2xl p-3.5 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 no-print">
+                    <div class="relative flex-1">
+                        <i class="fa-solid fa-magnifying-glass text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 text-xs"></i>
+                        <input 
+                            type="text" 
+                            id="teacher-search-input" 
+                            oninput="renderTeacherView()" 
+                            placeholder="Filter stations by QR code, exhibit name, museum, or country..." 
+                            class="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3.5 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:border-amber-500 focus:bg-white"
+                        >
+                    </div>
+                    <div class="flex items-center justify-between sm:justify-end gap-2 text-xs text-slate-500">
+                        <span id="teacher-station-count" class="font-bold text-slate-700 bg-slate-100 px-3 py-1.5 rounded-xl">18 QR Stations Ready</span>
+                    </div>
+                </div>
+
+                <!-- Printable QR Stations Grid -->
+                <div id="printable-stations-area">
+                    <div id="teacher-exhibits-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                        <!-- Rendered dynamically -->
+                    </div>
                 </div>
             </div>
 
-            <!-- Printable QR Stations Grid -->
-            <div id="printable-stations-area">
-                <div id="teacher-exhibits-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            <!-- SUB-VIEW B: STUDENT ROSTER & COLLECTED EXHIBITS -->
+            <div id="teacher-subview-roster" class="hidden space-y-5 no-print">
+                <!-- Roster Summary Stats -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div class="bg-white border border-slate-200 rounded-2xl p-4 flex items-center gap-3.5 shadow-xs">
+                        <div class="w-11 h-11 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center text-lg shrink-0">
+                            <i class="fa-solid fa-users"></i>
+                        </div>
+                        <div>
+                            <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Students Checked In</div>
+                            <div id="roster-stat-students" class="font-display text-2xl font-bold text-slate-800">0</div>
+                        </div>
+                    </div>
+                    <div class="bg-white border border-slate-200 rounded-2xl p-4 flex items-center gap-3.5 shadow-xs">
+                        <div class="w-11 h-11 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-lg shrink-0">
+                            <i class="fa-solid fa-trophy"></i>
+                        </div>
+                        <div>
+                            <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Mission Completed</div>
+                            <div id="roster-stat-completed" class="font-display text-2xl font-bold text-emerald-700">0</div>
+                        </div>
+                    </div>
+                    <div class="bg-white border border-slate-200 rounded-2xl p-4 flex items-center gap-3.5 shadow-xs">
+                        <div class="w-11 h-11 rounded-2xl bg-sky-100 text-sky-700 flex items-center justify-center text-lg shrink-0">
+                            <i class="fa-solid fa-landmark"></i>
+                        </div>
+                        <div>
+                            <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Total Exhibits Scanned</div>
+                            <div id="roster-stat-exhibits" class="font-display text-2xl font-bold text-sky-700">0</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Filter & Export Toolbar -->
+                <div class="bg-white border border-slate-200 rounded-2xl p-4 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
+                    <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1">
+                        <select id="roster-class-filter" onchange="renderRosterView()" class="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:border-amber-500 cursor-pointer">
+                            <option value="ALL">All Classes & Schools</option>
+                            <optgroup label="Classes 601 – 606">
+                                <option value="601">Class 601</option>
+                                <option value="602">Class 602</option>
+                                <option value="603">Class 603</option>
+                                <option value="604">Class 604</option>
+                                <option value="605">Class 605</option>
+                                <option value="606">Class 606</option>
+                            </optgroup>
+                            <optgroup label="Partner Schools">
+                                <option value="Yifang">Yifang</option>
+                                <option value="Jiufen">Jiufen</option>
+                                <option value="Guashan">Guashan</option>
+                                <option value="Ruibin">Ruibin</option>
+                            </optgroup>
+                        </select>
+
+                        <div class="relative flex-1">
+                            <i class="fa-solid fa-magnifying-glass text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 text-xs"></i>
+                            <input
+                                type="text"
+                                id="roster-search-input"
+                                oninput="renderRosterView()"
+                                placeholder="Search by student name, group number, or exhibit title..."
+                                class="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3.5 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:border-amber-500 focus:bg-white"
+                            >
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button onclick="exportRosterCSV()" class="bg-emerald-700 hover:bg-emerald-800 text-white font-bold px-3.5 py-2 rounded-xl text-xs flex items-center gap-1.5 shadow-xs cursor-pointer">
+                            <i class="fa-solid fa-file-csv"></i>
+                            <span>Export Roster CSV</span>
+                        </button>
+                        <button onclick="exportRosterJSON()" class="bg-slate-800 hover:bg-slate-700 text-white font-bold px-3.5 py-2 rounded-xl text-xs flex items-center gap-1.5 shadow-xs cursor-pointer">
+                            <i class="fa-solid fa-file-code"></i>
+                            <span>Export JSON</span>
+                        </button>
+                        <button onclick="promptClearRoster()" class="bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 font-bold px-3.5 py-2 rounded-xl text-xs flex items-center gap-1.5 cursor-pointer">
+                            <i class="fa-solid fa-trash-can"></i>
+                            <span>Clear Roster</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Roster List Container -->
+                <div id="teacher-roster-list" class="space-y-3">
                     <!-- Rendered dynamically -->
                 </div>
             </div>
@@ -585,6 +694,23 @@
             <div class="flex gap-3 pt-2">
                 <button onclick="closeResetModal()" class="flex-1 py-2.5 rounded-xl font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">Cancel</button>
                 <button onclick="confirmResetProgress()" class="flex-1 py-2.5 rounded-xl font-bold bg-rose-600 hover:bg-rose-700 text-white cursor-pointer">Yes, Reset</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MODAL 10: CONFIRM CLEAR ROSTER MODAL       -->
+    <!-- ========================================== -->
+    <div id="clear-roster-modal" class="fixed inset-0 bg-slate-900/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-6 text-center space-y-4 shadow-2xl animate-pop">
+            <div class="w-14 h-14 rounded-full bg-rose-100 text-rose-600 text-2xl flex items-center justify-center mx-auto">
+                <i class="fa-solid fa-users-slash"></i>
+            </div>
+            <h3 class="font-display text-xl font-bold text-slate-800">Clear Entire Student Roster?</h3>
+            <p class="text-sm text-slate-500">This will permanently delete all saved student records and their collected exhibit lists on this device.</p>
+            <div class="flex gap-3 pt-2">
+                <button onclick="closeClearRosterModal()" class="flex-1 py-2.5 rounded-xl font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">Cancel</button>
+                <button onclick="confirmClearRoster()" class="flex-1 py-2.5 rounded-xl font-bold bg-rose-600 hover:bg-rose-700 text-white cursor-pointer">Yes, Clear Roster</button>
             </div>
         </div>
     </div>
@@ -1372,11 +1498,14 @@
         const STORAGE_KEY_GOAL = "exhibit_collector_goal_v7";
         const STORAGE_KEY_TEACHER_PWD = "exhibit_collector_teacher_pwd_v7";
         const STORAGE_KEY_STUDENT = "exhibit_collector_student_v7";
+        const STORAGE_KEY_ROSTER = "exhibit_collector_roster_v8";
         const DEFAULT_TEACHER_PASSWORD = "TEACHER123";
 
         let exhibits = [];
         let unlockedIds = [];
         let studentProfile = null; // { className, groupNumber, studentName }
+        let studentRoster = []; // Array of { id, className, groupNumber, studentName, collectedExhibits: [{ exhibitId, exhibitTitle, museum, country, collectedAt }], lastUpdated, completedGoal }
+        let activeTeacherSubtab = "stations"; // "stations" | "roster"
         let requiredGoal = 6; // Students are required to scan 4 - 6 QR codes (default 6)
         let teacherPassword = DEFAULT_TEACHER_PASSWORD;
         let isTeacherAuthenticated = false;
@@ -1395,6 +1524,7 @@
             loadState();
             renderStudentView();
             renderTeacherView();
+            renderRosterView();
             if (!studentProfile) {
                 openStudentLoginModal(false);
             }
@@ -1485,11 +1615,132 @@
                 studentProfile = null;
             }
 
+            try {
+                const savedRoster = localStorage.getItem(STORAGE_KEY_ROSTER);
+                studentRoster = savedRoster ? JSON.parse(savedRoster) : [];
+                if (!Array.isArray(studentRoster)) studentRoster = [];
+            } catch (err) {
+                studentRoster = [];
+            }
+
+            // Ensure currently signed-in student is synced with the persistent roster
+            if (studentProfile) {
+                const existingRecord = findRosterRecord(studentProfile);
+                if (existingRecord) {
+                    // Merge any unlocked IDs into the student's roster record and restore their full list
+                    unlockedIds.forEach(exId => {
+                        if (!existingRecord.collectedExhibits.some(item => item.exhibitId === exId)) {
+                            const exObj = exhibits.find(e => e.id === exId);
+                            if (exObj) {
+                                existingRecord.collectedExhibits.push({
+                                    exhibitId: exObj.id,
+                                    exhibitTitle: exObj.title,
+                                    museum: exObj.museum,
+                                    country: exObj.country,
+                                    collectedAt: new Date().toISOString()
+                                });
+                            }
+                        }
+                    });
+                    existingRecord.completedGoal = existingRecord.collectedExhibits.length >= requiredGoal;
+                    unlockedIds = existingRecord.collectedExhibits.map(item => item.exhibitId);
+                    saveUnlockedState();
+                    saveRosterState();
+                } else {
+                    upsertStudentRosterRecord(studentProfile, unlockedIds);
+                }
+            }
+
             const goalSelect = document.getElementById("teacher-goal-select");
             if (goalSelect) {
                 goalSelect.value = String(requiredGoal);
             }
             hasCelebratedGoal = unlockedIds.length >= requiredGoal;
+        }
+
+        function buildStudentRosterKey(profile) {
+            const cls = (profile.className || "").trim().toLowerCase();
+            const grp = (profile.groupNumber || "").trim().toLowerCase().replace(/^group\s+/i, "");
+            const name = (profile.studentName || "").trim().toLowerCase().replace(/\s+/g, " ");
+            return `${cls}::${grp}::${name}`;
+        }
+
+        function findRosterRecord(profile) {
+            if (!profile) return null;
+            const key = buildStudentRosterKey(profile);
+            return studentRoster.find(r => r.id === key) || null;
+        }
+
+        function saveRosterState() {
+            localStorage.setItem(STORAGE_KEY_ROSTER, JSON.stringify(studentRoster));
+            updateRosterBadgeCount();
+        }
+
+        function updateRosterBadgeCount() {
+            const badge = document.getElementById("subtab-roster-badge");
+            if (badge) {
+                badge.textContent = String(studentRoster.length);
+            }
+        }
+
+        function upsertStudentRosterRecord(profile, seedUnlockedIds = []) {
+            if (!profile) return null;
+            const key = buildStudentRosterKey(profile);
+            const now = new Date().toISOString();
+            let record = studentRoster.find(r => r.id === key);
+
+            if (!record) {
+                const initialCollected = seedUnlockedIds
+                    .map(exId => exhibits.find(e => e.id === exId))
+                    .filter(Boolean)
+                    .map(exObj => ({
+                        exhibitId: exObj.id,
+                        exhibitTitle: exObj.title,
+                        museum: exObj.museum,
+                        country: exObj.country,
+                        collectedAt: now
+                    }));
+
+                record = {
+                    id: key,
+                    className: profile.className.trim(),
+                    groupNumber: profile.groupNumber.trim(),
+                    studentName: profile.studentName.trim(),
+                    collectedExhibits: initialCollected,
+                    lastUpdated: now,
+                    completedGoal: initialCollected.length >= requiredGoal
+                };
+                studentRoster.push(record);
+            } else {
+                record.className = profile.className.trim();
+                record.groupNumber = profile.groupNumber.trim();
+                record.studentName = profile.studentName.trim();
+                record.lastUpdated = now;
+                record.completedGoal = record.collectedExhibits.length >= requiredGoal;
+            }
+
+            saveRosterState();
+            return record;
+        }
+
+        function recordExhibitInStudentRoster(profile, exhibitObj) {
+            if (!profile || !exhibitObj) return;
+            const record = upsertStudentRosterRecord(profile, []);
+            if (!record) return;
+
+            const alreadyRecorded = record.collectedExhibits.some(item => item.exhibitId === exhibitObj.id);
+            if (!alreadyRecorded) {
+                record.collectedExhibits.push({
+                    exhibitId: exhibitObj.id,
+                    exhibitTitle: exhibitObj.title,
+                    museum: exhibitObj.museum,
+                    country: exhibitObj.country,
+                    collectedAt: new Date().toISOString()
+                });
+            }
+            record.lastUpdated = new Date().toISOString();
+            record.completedGoal = record.collectedExhibits.length >= requiredGoal;
+            saveRosterState();
         }
 
         function saveStudentProfile() {
@@ -1565,9 +1816,28 @@
 
             studentProfile = { className, groupNumber, studentName };
             saveStudentProfile();
+
+            // Load existing student's saved exhibits from roster, or register a new student pass with 0 exhibits
+            const existingRecord = findRosterRecord(studentProfile);
+            if (existingRecord) {
+                unlockedIds = existingRecord.collectedExhibits.map(item => item.exhibitId);
+                existingRecord.className = className;
+                existingRecord.groupNumber = groupNumber;
+                existingRecord.studentName = studentName;
+                existingRecord.lastUpdated = new Date().toISOString();
+                saveRosterState();
+            } else {
+                unlockedIds = [];
+                upsertStudentRosterRecord(studentProfile, []);
+            }
+            hasCelebratedGoal = unlockedIds.length >= requiredGoal;
+            saveUnlockedState();
+
             closeStudentLoginModal();
             renderStudentView();
-            showToast(`Welcome, ${studentName} (${className} • Group ${groupNumber})!`, "success");
+            renderRosterView();
+            const restoredMsg = unlockedIds.length > 0 ? ` (${unlockedIds.length} saved exhibits restored)` : "";
+            showToast(`Welcome, ${studentName} (${className} • Group ${groupNumber})${restoredMsg}!`, "success");
         }
 
         function saveExhibitsState() {
@@ -1583,32 +1853,41 @@
             if ([4, 5, 6].includes(parsed)) {
                 requiredGoal = parsed;
                 localStorage.setItem(STORAGE_KEY_GOAL, String(requiredGoal));
+                studentRoster.forEach(record => {
+                    record.completedGoal = record.collectedExhibits.length >= requiredGoal;
+                });
+                saveRosterState();
                 hasCelebratedGoal = unlockedIds.length >= requiredGoal;
                 renderStudentView();
+                renderRosterView();
                 showToast(`Student mission goal updated to ${requiredGoal} QR codes!`, "success");
             }
         }
 
-        // Helper: renders either an emoji or a photo URL cleanly for exhibit icons
+        // Helper: renders either an emoji or a photo URL cleanly for exhibit icons (full uncropped view)
         function renderExhibitIconHTML(iconValue, sizeClass = "w-14 h-14", textSizeClass = "text-4xl") {
             const val = (iconValue || "🏛️").trim();
             if (/^(https?:\/\/|data:image\/)/i.test(val)) {
-                return `<img src="${escapeHTML(val)}" alt="Exhibit Photo" onerror="this.onerror=null;this.src='https://placehold.co/160x160/f1f5f9/475569?text=Exhibit';" class="${sizeClass} object-cover rounded-xl shadow-xs">`;
+                return `<img src="${escapeHTML(val)}" alt="Exhibit Photo" onerror="this.onerror=null;this.src='https://placehold.co/160x160/f1f5f9/475569?text=Exhibit';" class="${sizeClass} object-contain rounded-xl">`;
             }
             return `<span class="${textSizeClass} leading-none">${escapeHTML(val)}</span>`;
         }
 
-        // Helper: renders museum photo
+        // Helper: renders museum photo without cropping
         function renderMuseumPhotoHTML(museumName, heightClass = "h-24") {
             const imgUrl = MUSEUM_IMAGES[museumName] || "https://placehold.co/400x240/e2e8f0/475569?text=Museum";
-            return `<img src="${escapeHTML(imgUrl)}" alt="${escapeHTML(museumName)}" onerror="this.onerror=null;this.src='https://placehold.co/400x240/e2e8f0/475569?text=Museum';" class="w-full ${heightClass} object-cover rounded-xl border border-slate-200 shadow-xs">`;
+            return `
+                <div class="w-full ${heightClass} bg-slate-100/80 rounded-xl border border-slate-200 p-1.5 flex items-center justify-center overflow-hidden">
+                    <img src="${escapeHTML(imgUrl)}" alt="${escapeHTML(museumName)}" onerror="this.onerror=null;this.src='https://placehold.co/400x240/e2e8f0/475569?text=Museum';" class="w-full h-full object-contain rounded-lg">
+                </div>
+            `;
         }
 
         // Helper: renders country flag image with emoji fallback
         function renderCountryFlagHTML(countryName) {
             const info = COUNTRY_INFO[countryName] || { flag: "🌍", flagUrl: "", region: "World" };
             if (info.flagUrl) {
-                return `<img src="${escapeHTML(info.flagUrl)}" alt="${escapeHTML(countryName)} flag" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-block';" class="w-12 h-8 object-cover rounded-md border border-slate-200 shadow-xs shrink-0"><span class="hidden text-2xl shrink-0">${info.flag}</span>`;
+                return `<img src="${escapeHTML(info.flagUrl)}" alt="${escapeHTML(countryName)} flag" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-block';" class="w-12 h-8 object-contain rounded-md border border-slate-200 bg-white shadow-xs shrink-0"><span class="hidden text-2xl shrink-0">${info.flag}</span>`;
             }
             return `<span class="text-2xl shrink-0">${info.flag}</span>`;
         }
@@ -1651,6 +1930,29 @@
                 tabTeacher.className = "px-4 py-2 rounded-lg text-sm font-semibold transition-all flex items-center gap-2 bg-amber-500 text-amber-950 shadow cursor-pointer";
                 tabStudent.className = "px-4 py-2 rounded-lg text-sm font-semibold transition-all flex items-center gap-2 text-amber-200 hover:text-white cursor-pointer";
                 renderTeacherView();
+                renderRosterView();
+            }
+        }
+
+        function switchTeacherSubtab(subtab) {
+            activeTeacherSubtab = subtab === "roster" ? "roster" : "stations";
+            const stationsSub = document.getElementById("teacher-subview-stations");
+            const rosterSub = document.getElementById("teacher-subview-roster");
+            const btnStations = document.getElementById("subtab-stations");
+            const btnRoster = document.getElementById("subtab-roster");
+
+            if (activeTeacherSubtab === "stations") {
+                if (stationsSub) stationsSub.classList.remove("hidden");
+                if (rosterSub) rosterSub.classList.add("hidden");
+                if (btnStations) btnStations.className = "flex-1 sm:flex-initial px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-2 bg-amber-500 text-amber-950 shadow-xs cursor-pointer";
+                if (btnRoster) btnRoster.className = "flex-1 sm:flex-initial px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-2 text-slate-600 hover:bg-slate-100 cursor-pointer";
+                renderTeacherView();
+            } else {
+                if (stationsSub) stationsSub.classList.add("hidden");
+                if (rosterSub) rosterSub.classList.remove("hidden");
+                if (btnRoster) btnRoster.className = "flex-1 sm:flex-initial px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-2 bg-amber-500 text-amber-950 shadow-xs cursor-pointer";
+                if (btnStations) btnStations.className = "flex-1 sm:flex-initial px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-2 text-slate-600 hover:bg-slate-100 cursor-pointer";
+                renderRosterView();
             }
         }
 
@@ -1852,6 +2154,15 @@
         }
 
         function confirmResetProgress() {
+            if (studentProfile) {
+                const record = findRosterRecord(studentProfile);
+                if (record) {
+                    record.collectedExhibits = [];
+                    record.completedGoal = false;
+                    record.lastUpdated = new Date().toISOString();
+                    saveRosterState();
+                }
+            }
             unlockedIds = [];
             studentProfile = null;
             hasCelebratedGoal = false;
@@ -1859,7 +2170,8 @@
             saveStudentProfile();
             closeResetModal();
             renderStudentView();
-            showToast("Collection reset. Please sign in to start a new pass.", "info");
+            renderRosterView();
+            showToast("Pass reset. Other students' roster records were kept safe.", "info");
             openStudentLoginModal(false);
         }
 
@@ -2210,7 +2522,7 @@
                     <div class="grid grid-cols-2 gap-3">
                         ${choices.map(choice => `
                             <button type="button" onclick="handleStep1Choice('${escapeHTML(choice.id)}')" class="group bg-slate-50 hover:bg-amber-50 border-2 border-slate-200 hover:border-amber-400 rounded-2xl p-2.5 text-center transition-all flex flex-col items-center gap-2 cursor-pointer active:scale-95">
-                                <div class="w-full h-24 rounded-xl overflow-hidden bg-white border border-slate-200 flex items-center justify-center">
+                                <div class="w-full h-28 sm:h-32 rounded-xl overflow-hidden bg-white border border-slate-200 p-1.5 flex items-center justify-center">
                                     ${renderExhibitIconHTML(choice.icon, "w-full h-full", "text-3xl")}
                                 </div>
                                 <span class="text-xs font-bold text-slate-800 group-hover:text-amber-950 leading-tight line-clamp-2">${escapeHTML(choice.title)}</span>
@@ -2230,7 +2542,7 @@
 
                 body.innerHTML = `
                     <div class="flex items-center gap-3 bg-emerald-50 border border-emerald-200 rounded-2xl p-3">
-                        <div class="w-12 h-12 rounded-xl overflow-hidden bg-white border border-emerald-200 shrink-0 flex items-center justify-center">
+                        <div class="w-14 h-14 rounded-xl overflow-hidden bg-white border border-emerald-200 p-1 shrink-0 flex items-center justify-center">
                             ${renderExhibitIconHTML(ex.icon, "w-full h-full", "text-2xl")}
                         </div>
                         <div>
@@ -2249,7 +2561,7 @@
                                     : "bg-slate-50 hover:bg-sky-50 border-slate-200 hover:border-sky-400";
                                 return `
                                     <button type="button" onclick="handleStep2MuseumChoice(this)" data-museum="${escapeHTML(museumName)}" class="border-2 rounded-2xl p-2.5 text-center transition-all flex flex-col items-center gap-2 cursor-pointer active:scale-95 ${btnStyle}">
-                                        ${renderMuseumPhotoHTML(museumName, "h-20")}
+                                        ${renderMuseumPhotoHTML(museumName, "h-24 sm:h-28")}
                                         <span class="text-xs font-bold text-slate-800 leading-tight">${escapeHTML(museumName)}</span>
                                     </button>
                                 `;
@@ -2310,7 +2622,9 @@
 
                 body.innerHTML = `
                     <div class="bg-sky-50 border border-sky-200 rounded-2xl p-3.5 flex items-center gap-3">
-                        <img src="${escapeHTML(MUSEUM_IMAGES[ex.museum] || '')}" alt="${escapeHTML(ex.museum)}" onerror="this.style.display='none'" class="w-16 h-12 object-cover rounded-xl border border-sky-200 shrink-0">
+                        <div class="w-16 h-12 bg-white rounded-xl border border-sky-200 p-1 flex items-center justify-center shrink-0 overflow-hidden">
+                            <img src="${escapeHTML(MUSEUM_IMAGES[ex.museum] || '')}" alt="${escapeHTML(ex.museum)}" onerror="this.parentElement.style.display='none'" class="w-full h-full object-contain rounded-lg">
+                        </div>
                         <div>
                             <span class="text-[11px] font-bold uppercase tracking-wider text-sky-700">Home Museum</span>
                             <h4 class="font-display font-bold text-base text-slate-800">${escapeHTML(ex.museum)}</h4>
@@ -2595,8 +2909,13 @@
                 saveUnlockedState();
             }
 
+            if (studentProfile) {
+                recordExhibitInStudentRoster(studentProfile, unlockedExhibit);
+            }
+
             closeTaskModal();
             renderStudentView();
+            renderRosterView();
 
             if (typeof confetti === "function") {
                 confetti({
@@ -2654,6 +2973,11 @@
             const grid = document.getElementById("teacher-exhibits-grid");
             const searchInput = document.getElementById("teacher-search-input");
             const countBadge = document.getElementById("teacher-station-count");
+            const subtabLabel = document.getElementById("subtab-stations-label");
+            if (subtabLabel) {
+                subtabLabel.textContent = `QR Stations (${exhibits.length})`;
+            }
+            updateRosterBadgeCount();
             if (!grid) return;
 
             const query = (searchInput ? searchInput.value : "").trim().toLowerCase();
@@ -2947,23 +3271,255 @@
         }
 
         // ------------------------------------------
-        // 12. EXPORT, IMPORT & SHAREABLE STUDENT LINK
+        // 11B. STUDENT ROSTER & COLLECTED EXHIBITS DASHBOARD
         // ------------------------------------------
-        function exportJSON() {
+        function formatGroupDisplay(groupNumber) {
+            const raw = (groupNumber || "").trim();
+            if (!raw) return "Group —";
+            return /^group\s+/i.test(raw) ? raw : `Group ${raw}`;
+        }
+
+        function formatShortTime(isoStr) {
+            if (!isoStr) return "";
+            try {
+                const d = new Date(isoStr);
+                return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+            } catch (e) {
+                return "";
+            }
+        }
+
+        function renderRosterView() {
+            updateRosterBadgeCount();
+            const listEl = document.getElementById("teacher-roster-list");
+            const classFilterEl = document.getElementById("roster-class-filter");
+            const searchInputEl = document.getElementById("roster-search-input");
+            const statStudentsEl = document.getElementById("roster-stat-students");
+            const statCompletedEl = document.getElementById("roster-stat-completed");
+            const statExhibitsEl = document.getElementById("roster-stat-exhibits");
+
+            const totalStudents = studentRoster.length;
+            const totalCompleted = studentRoster.filter(r => r.collectedExhibits.length >= requiredGoal).length;
+            const totalScanned = studentRoster.reduce((acc, r) => acc + r.collectedExhibits.length, 0);
+
+            if (statStudentsEl) statStudentsEl.textContent = String(totalStudents);
+            if (statCompletedEl) statCompletedEl.textContent = String(totalCompleted);
+            if (statExhibitsEl) statExhibitsEl.textContent = String(totalScanned);
+
+            if (!listEl) return;
+
+            const selectedClass = classFilterEl ? classFilterEl.value : "ALL";
+            const query = (searchInputEl ? searchInputEl.value : "").trim().toLowerCase();
+
+            const filtered = studentRoster
+                .filter(rec => {
+                    if (selectedClass !== "ALL" && rec.className !== selectedClass) return false;
+                    if (!query) return true;
+                    const inName = rec.studentName.toLowerCase().includes(query);
+                    const inGroup = rec.groupNumber.toLowerCase().includes(query);
+                    const inClass = rec.className.toLowerCase().includes(query);
+                    const inExhibits = rec.collectedExhibits.some(
+                        item =>
+                            item.exhibitTitle.toLowerCase().includes(query) ||
+                            item.exhibitId.toLowerCase().includes(query)
+                    );
+                    return inName || inGroup || inClass || inExhibits;
+                })
+                .sort((a, b) => {
+                    const clsCmp = a.className.localeCompare(b.className, undefined, { numeric: true });
+                    if (clsCmp !== 0) return clsCmp;
+                    const grpCmp = a.groupNumber.localeCompare(b.groupNumber, undefined, { numeric: true });
+                    if (grpCmp !== 0) return grpCmp;
+                    return a.studentName.localeCompare(b.studentName);
+                });
+
+            if (filtered.length === 0) {
+                listEl.innerHTML = `
+                    <div class="bg-white border border-dashed border-slate-300 rounded-3xl p-10 text-center space-y-2">
+                        <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 text-xl flex items-center justify-center mx-auto">
+                            <i class="fa-solid fa-user-clock"></i>
+                        </div>
+                        <h4 class="font-display text-lg font-bold text-slate-700">No Student Records Found</h4>
+                        <p class="text-xs text-slate-500 max-w-md mx-auto">
+                            When students sign in on Student Pass and scan exhibit QR codes (like Jadeite Cabbage), their collected exhibits will appear here under their class, group, and name.
+                        </p>
+                    </div>
+                `;
+                return;
+            }
+
+            listEl.innerHTML = filtered
+                .map(rec => {
+                    const count = rec.collectedExhibits.length;
+                    const isDone = count >= requiredGoal;
+                    const statusBadge = isDone
+                        ? `<span class="bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-extrabold px-2.5 py-1 rounded-full flex items-center gap-1"><i class="fa-solid fa-circle-check"></i> Completed (${count}/${requiredGoal})</span>`
+                        : `<span class="bg-amber-100 text-amber-900 border border-amber-200 text-xs font-extrabold px-2.5 py-1 rounded-full">${count} / ${requiredGoal} Collected</span>`;
+
+                    const exhibitsHTML =
+                        count === 0
+                            ? `<p class="text-xs text-slate-400 italic">No exhibits scanned yet.</p>`
+                            : `<div class="flex flex-wrap gap-2">
+                                ${rec.collectedExhibits
+                                    .map(item => {
+                                        const liveEx = exhibits.find(e => e.id === item.exhibitId);
+                                        const timeLabel = formatShortTime(item.collectedAt);
+                                        return `
+                                            <div class="bg-emerald-50/80 border border-emerald-200 rounded-2xl px-3 py-2 flex items-center gap-2.5 shadow-2xs">
+                                                <div class="w-8 h-8 rounded-xl bg-white border border-emerald-200 flex items-center justify-center overflow-hidden shrink-0">
+                                                    ${renderExhibitIconHTML(liveEx ? liveEx.icon : "🏛️", "w-full h-full", "text-base")}
+                                                </div>
+                                                <div class="leading-tight">
+                                                    <div class="text-xs font-bold text-slate-800">${escapeHTML(item.exhibitTitle)}</div>
+                                                    <div class="text-[10px] font-semibold text-emerald-700">
+                                                        ${escapeHTML(item.exhibitId)} • ${escapeHTML(item.museum)}${timeLabel ? ` • ${escapeHTML(timeLabel)}` : ""}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        `;
+                                    })
+                                    .join("")}
+                               </div>`;
+
+                    return `
+                        <div class="bg-white border border-slate-200 rounded-3xl p-4 sm:p-5 shadow-xs space-y-3">
+                            <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="bg-amber-950 text-amber-100 text-xs font-extrabold px-2.5 py-1 rounded-lg">
+                                        ${escapeHTML(rec.className)}
+                                    </span>
+                                    <span class="bg-slate-100 text-slate-700 text-xs font-bold px-2.5 py-1 rounded-lg">
+                                        ${escapeHTML(formatGroupDisplay(rec.groupNumber))}
+                                    </span>
+                                    <h4 class="font-display text-lg font-bold text-slate-800 ml-0.5">
+                                        ${escapeHTML(rec.studentName)}
+                                    </h4>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    ${statusBadge}
+                                    <button onclick="deleteSingleRosterRecord('${escapeHTML(rec.id)}')" title="Remove student record" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-rose-100 text-slate-500 hover:text-rose-700 flex items-center justify-center transition-colors cursor-pointer">
+                                        <i class="fa-solid fa-trash text-xs"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <div>
+                                <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">
+                                    Collected Exhibits (${count})
+                                </div>
+                                ${exhibitsHTML}
+                            </div>
+                        </div>
+                    `;
+                })
+                .join("");
+        }
+
+        function deleteSingleRosterRecord(recordId) {
+            studentRoster = studentRoster.filter(r => r.id !== recordId);
+            saveRosterState();
+            renderRosterView();
+            showToast("Student record removed from roster.", "info");
+        }
+
+        function promptClearRoster() {
+            const modal = document.getElementById("clear-roster-modal");
+            if (modal) {
+                modal.classList.remove("hidden");
+                modal.classList.add("flex");
+            }
+        }
+
+        function closeClearRosterModal() {
+            const modal = document.getElementById("clear-roster-modal");
+            if (modal) {
+                modal.classList.add("hidden");
+                modal.classList.remove("flex");
+            }
+        }
+
+        function confirmClearRoster() {
+            studentRoster = [];
+            saveRosterState();
+            closeClearRosterModal();
+            renderRosterView();
+            showToast("All student roster records cleared.", "info");
+        }
+
+        function exportRosterCSV() {
+            if (studentRoster.length === 0) {
+                showToast("No student records in the roster to export yet.", "error");
+                return;
+            }
+            const headers = [
+                "Class",
+                "Group",
+                "Student Name",
+                "Collected Count",
+                "Required Goal",
+                "Status",
+                "Collected Exhibits",
+                "Last Updated"
+            ];
+
+            const sorted = [...studentRoster].sort((a, b) => {
+                const clsCmp = a.className.localeCompare(b.className, undefined, { numeric: true });
+                if (clsCmp !== 0) return clsCmp;
+                return a.groupNumber.localeCompare(b.groupNumber, undefined, { numeric: true });
+            });
+
+            const rows = sorted.map(rec => {
+                const count = rec.collectedExhibits.length;
+                const status = count >= requiredGoal ? "Completed" : "In Progress";
+                const exhibitNames = rec.collectedExhibits
+                    .map(item => `${item.exhibitTitle} (${item.exhibitId})`)
+                    .join("; ");
+                return [
+                    rec.className,
+                    formatGroupDisplay(rec.groupNumber),
+                    rec.studentName,
+                    String(count),
+                    String(requiredGoal),
+                    status,
+                    exhibitNames || "None",
+                    rec.lastUpdated || ""
+                ]
+                    .map(val => `"${String(val).replace(/"/g, '""')}"`)
+                    .join(",");
+            });
+
+            const csvContent = "\uFEFF" + [headers.join(","), ...rows].join("\n");
+            const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = "exhibit-collector-student-roster.csv";
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast("Exported student roster CSV!", "success");
+        }
+
+        function exportRosterJSON() {
+            if (studentRoster.length === 0) {
+                showToast("No student records in the roster to export yet.", "error");
+                return;
+            }
             const payload = {
+                exportedAt: new Date().toISOString(),
                 requiredGoal,
-                exhibits
+                roster: studentRoster
             };
             const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
             const url = URL.createObjectURL(blob);
             const a = document.createElement("a");
             a.href = url;
-            a.download = "exhibit-collector-stations.json";
+            a.download = "exhibit-collector-student-roster.json";
             document.body.appendChild(a);
             a.click();
             document.body.removeChild(a);
             URL.revokeObjectURL(url);
-            showToast("Exported stations JSON file!", "success");
+            showToast("Exported student roster JSON!", "success");
         }
 
         function importJSON(event) {
